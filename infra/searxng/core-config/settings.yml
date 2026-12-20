@@ -12,8 +12,10 @@ search:
     - json
 
 server:
+  debug: false
   secret_key: "ultrasecretkey"
-  limiter: true
+  limiter: false
+  public_instance: false
   image_proxy: true
 
 valkey:

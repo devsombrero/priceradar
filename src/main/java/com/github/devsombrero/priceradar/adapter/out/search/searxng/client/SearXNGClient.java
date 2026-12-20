@@ -5,6 +5,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
@@ -50,7 +51,15 @@ public class SearXNGClient {
 
             return extractResults(response);
 
+        } catch (HttpClientErrorException.TooManyRequests exception) {
+
+            throw new SearchProviderException(
+                    "SearXNG rate limit exceeded (HTTP 429)",
+                    exception
+            );
+
         } catch (RestClientException exception) {
+
             throw new SearchProviderException(
                     "Failed to communicate with SearXNG",
                     exception

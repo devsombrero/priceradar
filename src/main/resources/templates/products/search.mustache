@@ -1,0 +1,202 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>PriceRadar | Pesquisa de produtos</title>
+
+    <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+
+<header class="navbar">
+    <a href="/" class="brand">
+        <span class="brand-icon">P</span>
+        <span>PriceRadar</span>
+    </a>
+
+    <span class="navbar-label">
+        Pesquisa inteligente de preços
+    </span>
+</header>
+
+<main class="container">
+
+    <section class="hero">
+        <span class="eyebrow">DISCOVER YOUR NEXT DEAL</span>
+
+        <h1>
+            Encontre produtos.
+            <span>Compare oportunidades.</span>
+        </h1>
+
+        <p class="hero-description">
+            Pesquise produtos em diferentes lojas e descubra
+            ofertas que podem valer a pena.
+        </p>
+
+        <form action="/search" method="get" class="search-form">
+
+            <div class="search-input-wrapper">
+                <input
+                        type="search"
+                        name="q"
+                        id="q"
+                        placeholder="Ex: Monitor gamer 144hz"
+                        value="{{query}}"
+                        maxlength="160"
+                        required
+                >
+
+                <button type="submit">
+                    Pesquisar
+                </button>
+            </div>
+
+        </form>
+
+        <span class="search-hint">
+            Pesquise livremente, sem precisar criar uma conta.
+        </span>
+    </section>
+
+    {{#errorMessage}}
+        <div class="alert alert-error">
+            {{errorMessage}}
+        </div>
+    {{/errorMessage}}
+
+    {{#searched}}
+
+        <section class="results-section">
+
+            {{#hasResults}}
+
+                <div class="section-heading">
+                    <div>
+                        <span class="eyebrow">SEARCH RESULTS</span>
+                        <h2>Resultados encontrados</h2>
+                    </div>
+
+                    <span class="result-count">
+                        {{resultCount}} resultados
+                    </span>
+                </div>
+
+                <div class="products-grid">
+
+                    {{#results}}
+
+                        <article class="product-card">
+
+                            <div class="product-image">
+
+                                {{#imageAvailable}}
+                                    <img
+                                            src="{{imageUrl}}"
+                                            alt="{{name}}"
+                                            loading="lazy"
+                                    >
+                                {{/imageAvailable}}
+
+                                {{^imageAvailable}}
+                                    <div class="image-placeholder">
+                                        Imagem indisponível
+                                    </div>
+                                {{/imageAvailable}}
+
+                            </div>
+
+                            <div class="product-content">
+
+                                <span class="store-name">
+                                    {{storeName}}
+                                </span>
+
+                                <h3>{{name}}</h3>
+
+                                {{#descriptionAvailable}}
+                                    <p class="product-description">
+                                        {{description}}
+                                    </p>
+                                {{/descriptionAvailable}}
+
+                                <div class="product-footer">
+
+                                    <div class="price-wrapper">
+                                        <span class="price-label">
+                                            Preço encontrado
+                                        </span>
+
+                                        <strong class="product-price">
+                                            {{formattedPrice}}
+                                        </strong>
+                                    </div>
+
+                                    <a
+                                            href="{{productUrl}}"
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            class="product-link"
+                                    >
+                                        Ver oferta
+                                    </a>
+
+                                </div>
+
+                            </div>
+
+                        </article>
+
+                    {{/results}}
+
+                </div>
+
+            {{/hasResults}}
+
+            {{^hasResults}}
+
+                {{^errorMessage}}
+
+                    <div class="empty-state">
+                        <h2>Nenhuma oferta encontrada</h2>
+
+                        <p>
+                            Não encontramos resultados com preços
+                            identificáveis para essa pesquisa.
+                            Experimente utilizar outros termos.
+                        </p>
+                    </div>
+
+                {{/errorMessage}}
+
+            {{/hasResults}}
+
+        </section>
+
+    {{/searched}}
+
+    {{^searched}}
+
+        <section class="initial-state">
+            <h2>Comece sua descoberta</h2>
+
+            <p>
+                Digite um produto acima para encontrar resultados
+                disponíveis em mecanismos de pesquisa.
+            </p>
+        </section>
+
+    {{/searched}}
+
+</main>
+
+<footer class="footer">
+    <span>PriceRadar</span>
+    <span>Discover. Compare. Track.</span>
+</footer>
+
+</body>
+</html>
