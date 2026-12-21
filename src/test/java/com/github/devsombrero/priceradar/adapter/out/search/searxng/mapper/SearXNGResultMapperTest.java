@@ -1,5 +1,6 @@
 package com.github.devsombrero.priceradar.adapter.out.search.searxng.mapper;
 
+import com.github.devsombrero.priceradar.adapter.out.scraping.model.ScrapedProduct;
 import com.github.devsombrero.priceradar.adapter.out.search.searxng.extractor.PriceExtractor;
 import com.github.devsombrero.priceradar.domain.dto.ProductSearchResult;
 import com.github.devsombrero.priceradar.domain.model.Offer;
@@ -14,6 +15,11 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Map;
 
+import static com.github.devsombrero.priceradar.mock.ProductPageMockData.SCRAPED_DESCRIPTION;
+import static com.github.devsombrero.priceradar.mock.ProductPageMockData.SCRAPED_IMAGE_URL;
+import static com.github.devsombrero.priceradar.mock.ProductPageMockData.SCRAPED_NAME;
+import static com.github.devsombrero.priceradar.mock.ProductPageMockData.scrapedProduct;
+import static com.github.devsombrero.priceradar.mock.ProductPageMockData.scrapedProductWithoutPrice;
 import static com.github.devsombrero.priceradar.mock.SearXNGMockData.CONTENT;
 import static com.github.devsombrero.priceradar.mock.SearXNGMockData.CURRENCY;
 import static com.github.devsombrero.priceradar.mock.SearXNGMockData.IMAGE_URL;
@@ -178,5 +184,108 @@ class SearXNGResultMapperTest {
         assertThat(result.offer().getCurrency()).isEqualTo("USD");
         assertThat(result.offer().getCurrentPrice())
                 .isEqualByComparingTo(new BigDecimal("4599.90"));
+    }
+
+    @Test
+    void shouldPreferScrapedPageData() {
+        ProductSearchResult result =
+                mapper.toProductSearchResult(rawResult(), scrapedProduct()).orElseThrow();
+
+        assertThat(result.product().getName()).isEqualTo(SCRAPED_NAME);
+        assertThat(result.product().getDescription()).isEqualTo(SCRAPED_DESCRIPTION);
+        assertThat(result.product().getImageUrl()).isEqualTo(SCRAPED_IMAGE_URL);
+        assertThat(result.offer().getCurrentPrice()).isEqualByComparingTo("4299.90");
+        assertThat(result.offer().getCurrency()).isEqualTo("BRL");
+        assertThat(result.offer().getProductUrl()).isEqualTo(URL);
+        assertThat(result.offer().getStoreName()).isEqualTo(STORE_NAME);
+    }
+
+    @Test
+    void shouldUseScrapedPriceWhenSnippetHasNone() {
+        Map<String, Object> raw = rawResult();
+        raw.put("title", "Notebook Gamer");
+        raw.put("content", "Sem preco");
+
+        ProductSearchResult result =
+                mapper.toProductSearchResult(raw, scrapedProduct()).orElseThrow();
+
+        assertThat(result.offer().getCurrentPrice()).isEqualByComparingTo("4299.90");
+    }
+
+    @Test
+    void shouldUseScrapedCurrencyWhenPriceComesFromPage() {
+        ScrapedProduct usd = new ScrapedProduct(
+                null, null, null, new BigDecimal("99.99"), "USD");
+
+        ProductSearchResult result =
+                mapper.toProductSearchResult(rawResult(), usd).orElseThrow();
+
+        assertThat(result.offer().getCurrentPrice()).isEqualByComparingTo("99.99");
+        assertThat(result.offer().getCurrency()).isEqualTo("USD");
+    }
+
+    @Test
+    void shouldUseConfiguredCurrencyWhenScrapedCurrencyIsMissing() {
+        ScrapedProduct noCurrency = new ScrapedProduct(
+                null, null, null, new BigDecimal("99.99"), null);
+
+        ProductSearchResult result =
+                mapper.toProductSearchResult(rawResult(), noCurrency).orElseThrow();
+
+        assertThat(result.offer().getCurrency()).isEqualTo(CURRENCY);
+    }
+
+    @Test
+    void shouldFallbackToSnippetPriceWhenPageHasNoPrice() {
+        ProductSearchResult result = mapper
+                .toProductSearchResult(rawResult(), scrapedProductWithoutPrice())
+                .orElseThrow();
+
+        assertThat(result.offer().getCurrentPrice()).isEqualByComparingTo("4599.90");
+        assertThat(result.offer().getCurrency()).isEqualTo(CURRENCY);
+        assertThat(result.product().getName()).isEqualTo(SCRAPED_NAME);
+    }
+
+    @Test
+    void shouldKeepSearchFieldsWhenScrapedFieldsAreMissing() {
+        ScrapedProduct onlyPrice = new ScrapedProduct(
+                null, null, null, new BigDecimal("10.00"), "BRL");
+
+        ProductSearchResult result =
+                mapper.toProductSearchResult(rawResult(), onlyPrice).orElseThrow();
+
+        assertThat(result.product().getName()).isEqualTo(TITLE);
+        assertThat(result.product().getDescription()).isEqualTo(CONTENT);
+        assertThat(result.product().getImageUrl()).isEqualTo(IMAGE_URL);
+    }
+
+    @Test
+    void shouldReturnEmptyWhenNeitherPageNorSnippetHasPrice() {
+        Map<String, Object> raw = rawResult();
+        raw.put("title", "Notebook Gamer");
+        raw.put("content", "Sem preco");
+
+        assertThat(mapper.toProductSearchResult(raw, scrapedProductWithoutPrice()))
+                .isEmpty();
+    }
+
+    @Test
+    void shouldRejectInvalidUrlEvenWithScrapedData() {
+        assertThat(mapper.toProductSearchResult(
+                rawResultWithUrl("ftp://loja.com/p"), scrapedProduct()))
+                .isEmpty();
+    }
+
+    @Test
+    void shouldExtractValidUrl() {
+        assertThat(mapper.extractUrl(rawResultWithUrl("  https://loja.com/p  ")))
+                .contains("https://loja.com/p");
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {"ftp://loja.com/p", "loja.com/p"})
+    void shouldNotExtractInvalidUrl(String url) {
+        assertThat(mapper.extractUrl(rawResultWithUrl(url))).isEmpty();
     }
 }
