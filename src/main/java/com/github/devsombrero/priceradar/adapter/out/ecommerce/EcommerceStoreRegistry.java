@@ -1,5 +1,6 @@
 package com.github.devsombrero.priceradar.adapter.out.ecommerce;
 
+import com.github.devsombrero.priceradar.adapter.out.support.WebUrls;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -12,6 +13,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.BiPredicate;
 import java.util.stream.Collectors;
 
 /**
@@ -57,42 +59,14 @@ public class EcommerceStoreRegistry {
     }
 
     public Optional<EcommerceStore> findByUrl(String url) {
-
-        if (url == null || url.isBlank()) {
-            return Optional.empty();
-        }
-
-        try {
-            String host = URI.create(url.strip()).getHost();
-
-            return stores.stream()
-                    .filter(store -> store.matchesHost(host))
-                    .findFirst();
-
-        } catch (IllegalArgumentException exception) {
-            return Optional.empty();
-        }
+        return findStore(url, (store, uri) -> store.matchesHost(uri.getHost()));
     }
 
     /**
      * Returns the store when the URL is a product page of a supported store.
      */
     public Optional<EcommerceStore> findProductStore(String url) {
-
-        if (url == null || url.isBlank()) {
-            return Optional.empty();
-        }
-
-        try {
-            URI uri = URI.create(url.strip());
-
-            return stores.stream()
-                    .filter(store -> store.isProductUrl(uri))
-                    .findFirst();
-
-        } catch (IllegalArgumentException exception) {
-            return Optional.empty();
-        }
+        return findStore(url, EcommerceStore::isProductUrl);
     }
 
     /**
@@ -100,22 +74,17 @@ public class EcommerceStoreRegistry {
      * that the store can extract products from.
      */
     public Optional<EcommerceStore> findListingStore(String url) {
+        return findStore(url, (store, uri) -> store.pageScrapingAllowed() && store.isListingUrl(uri));
+    }
 
-        if (url == null || url.isBlank()) {
-            return Optional.empty();
-        }
-
-        try {
-            URI uri = URI.create(url.strip());
-
-            return stores.stream()
-                    .filter(EcommerceStore::pageScrapingAllowed)
-                    .filter(store -> store.isListingUrl(uri))
-                    .findFirst();
-
-        } catch (IllegalArgumentException exception) {
-            return Optional.empty();
-        }
+    private Optional<EcommerceStore> findStore(
+            String url,
+            BiPredicate<EcommerceStore, URI> matches
+    ) {
+        return WebUrls.parse(url)
+                .flatMap(uri -> stores.stream()
+                        .filter(store -> matches.test(store, uri))
+                        .findFirst());
     }
 
     /**
