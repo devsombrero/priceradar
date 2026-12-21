@@ -12,6 +12,17 @@ priceradar:
       base-url: ${SEARXNG_BASE_URL:http://localhost:8080}
       language: pt-BR
       max-results: 20
+    # offers collected per query (cached and served page by page)
+    max-offers: 100
+    page-size: 20
+  ecommerce:
+    # empty = all stores; ids: mercadolivre, kabum, magalu, amazon, terabyte, pichau,
+    # casasbahia, ponto, americanas, carrefour, fastshop
+    enabled-stores: ${PRICERADAR_ECOMMERCE_STORES:}
+    site-filter-enabled: true
+    # stores that block scraping (mercadolivre, magalu, terabyte, pichau) have no
+    # price source; true puts them back in the search filter
+    search-blocked-stores: false
   scraping:
     enabled: ${PRICERADAR_SCRAPING_ENABLED:true}
     user-agent: "Mozilla/5.0 (compatible; PriceRadarBot/1.0)"
@@ -20,6 +31,7 @@ priceradar:
     max-concurrency: 8
     max-body-size-bytes: 3145728
     max-redirects: 3
+    max-listing-pages: 6
 
 server:
   port: 8000
