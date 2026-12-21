@@ -1,6 +1,7 @@
 package com.github.devsombrero.priceradar.application.usecase;
 
 import com.github.devsombrero.priceradar.application.port.out.SearchProviderOutputPort;
+import com.github.devsombrero.priceradar.application.port.out.SearchResultCacheOutputPort;
 import com.github.devsombrero.priceradar.domain.dto.ProductSearchResult;
 import com.github.devsombrero.priceradar.domain.exception.InvalidSearchQueryException;
 import org.junit.jupiter.api.BeforeEach;
@@ -26,6 +27,7 @@ import static com.github.devsombrero.priceradar.mock.ProductMockData.searchResul
 import static com.github.devsombrero.priceradar.mock.ProductMockData.searchResults;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -39,11 +41,17 @@ class SearchProductsUseCaseTest {
     @Mock
     private SearchProviderOutputPort searchProviderOutputPort;
 
+    @Mock
+    private SearchResultCacheOutputPort searchResultCacheOutputPort;
+
     private SearchProductsUseCase useCase;
 
     @BeforeEach
     void setUp() {
-        useCase = new SearchProductsUseCase(searchProviderOutputPort);
+        useCase = new SearchProductsUseCase(
+                searchProviderOutputPort,
+                searchResultCacheOutputPort
+        );
     }
 
     @ParameterizedTest
@@ -55,6 +63,7 @@ class SearchProductsUseCaseTest {
                 .hasMessage("Search query cannot be empty");
 
         verify(searchProviderOutputPort, never()).search(anyString());
+        verify(searchResultCacheOutputPort, never()).saveAll(anyList());
     }
 
     @Test
@@ -85,6 +94,29 @@ class SearchProductsUseCaseTest {
         givenProviderReturns(List.of(first, second));
 
         assertThat(useCase.execute(QUERY)).containsExactly(first, second);
+    }
+
+    @Test
+    void shouldCacheReturnedResultsForDetailsPage() {
+        ProductSearchResult valid = searchResult("Store A", "https://a.com/1");
+        ProductSearchResult invalid = searchResult("Store B", "https://b.com/1");
+        invalid.offer().setCurrency(null);
+        givenProviderReturns(List.of(valid, invalid));
+
+        List<ProductSearchResult> results = useCase.execute(QUERY);
+
+        verify(searchResultCacheOutputPort).saveAll(results);
+        assertThat(results).containsExactly(valid);
+    }
+
+    @Test
+    void shouldNotCacheWhenProviderFails() {
+        givenProviderReturns(null);
+
+        assertThatThrownBy(() -> useCase.execute(QUERY))
+                .isInstanceOf(IllegalStateException.class);
+
+        verify(searchResultCacheOutputPort, never()).saveAll(anyList());
     }
 
     @Test

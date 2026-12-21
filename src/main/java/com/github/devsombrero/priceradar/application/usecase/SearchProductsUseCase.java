@@ -2,6 +2,7 @@ package com.github.devsombrero.priceradar.application.usecase;
 
 import com.github.devsombrero.priceradar.application.port.in.SearchProductsInputPort;
 import com.github.devsombrero.priceradar.application.port.out.SearchProviderOutputPort;
+import com.github.devsombrero.priceradar.application.port.out.SearchResultCacheOutputPort;
 import com.github.devsombrero.priceradar.domain.dto.ProductSearchResult;
 import com.github.devsombrero.priceradar.domain.exception.InvalidSearchQueryException;
 import com.github.devsombrero.priceradar.domain.model.Offer;
@@ -17,11 +18,14 @@ public class SearchProductsUseCase implements SearchProductsInputPort {
     private static final int MAX_RESULTS = 20;
 
     private final SearchProviderOutputPort searchProviderOutputPort;
+    private final SearchResultCacheOutputPort searchResultCacheOutputPort;
 
     public SearchProductsUseCase(
-            final SearchProviderOutputPort searchProviderOutputPort
+            final SearchProviderOutputPort searchProviderOutputPort,
+            final SearchResultCacheOutputPort searchResultCacheOutputPort
     ) {
         this.searchProviderOutputPort = searchProviderOutputPort;
+        this.searchResultCacheOutputPort = searchResultCacheOutputPort;
     }
 
     @Override
@@ -58,7 +62,12 @@ public class SearchProductsUseCase implements SearchProductsInputPort {
             }
         }
 
-        return List.copyOf(uniqueResults.values());
+        List<ProductSearchResult> results =
+                List.copyOf(uniqueResults.values());
+
+        searchResultCacheOutputPort.saveAll(results);
+
+        return results;
     }
 
     private String normalizeQuery(String query) {
