@@ -3,31 +3,22 @@ package com.github.devsombrero.priceradar.adapter.out.scraping;
 import com.github.devsombrero.priceradar.adapter.out.ecommerce.EcommerceStore;
 import com.github.devsombrero.priceradar.adapter.out.ecommerce.EcommerceStoreRegistry;
 import com.github.devsombrero.priceradar.adapter.out.ecommerce.StoreSelectors;
+import com.github.devsombrero.priceradar.adapter.out.scraping.concurrent.BoundedParallelRunner;
 import com.github.devsombrero.priceradar.adapter.out.scraping.fetcher.HtmlPageFetcher;
 import com.github.devsombrero.priceradar.adapter.out.scraping.listing.ListingExtractor;
 import com.github.devsombrero.priceradar.adapter.out.scraping.model.ListedProduct;
 import com.github.devsombrero.priceradar.adapter.out.scraping.model.ScrapedProduct;
 import com.github.devsombrero.priceradar.adapter.out.scraping.parser.ProductPageParser;
+import com.github.devsombrero.priceradar.adapter.out.support.WebUrls;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
-import java.net.URI;
 import java.util.Collection;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.Callable;
-import java.util.concurrent.CancellationException;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.concurrent.Semaphore;
-import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -49,8 +40,7 @@ public class ProductPageScraper {
     private final EcommerceStoreRegistry storeRegistry;
     private final Map<String, ListingExtractor> listingExtractors;
     private final boolean enabled;
-    private final int maxConcurrency;
-    private final long totalTimeoutMillis;
+    private final BoundedParallelRunner parallelRunner;
 
     public ProductPageScraper(
             HtmlPageFetcher htmlPageFetcher,
@@ -71,8 +61,7 @@ public class ProductPageScraper {
                         (first, second) -> first
                 ));
         this.enabled = enabled;
-        this.maxConcurrency = Math.max(1, maxConcurrency);
-        this.totalTimeoutMillis = totalTimeoutMillis;
+        this.parallelRunner = new BoundedParallelRunner(maxConcurrency, totalTimeoutMillis);
     }
 
     public Optional<ScrapedProduct> scrape(String url) {
@@ -132,7 +121,7 @@ public class ProductPageScraper {
         }
 
         try {
-            return htmlPageFetcher.fetch(withoutQuery(url))
+            return htmlPageFetcher.fetch(WebUrls.withoutQuery(url))
                     .map(extractor::extract)
                     .orElse(List.of());
         } catch (RuntimeException exception) {
@@ -155,64 +144,6 @@ public class ProductPageScraper {
             Collection<String> urls,
             Function<String, Optional<T>> task
     ) {
-
-        if (!enabled || urls == null || urls.isEmpty()) {
-            return Map.of();
-        }
-
-        List<String> uniqueUrls = List.copyOf(new LinkedHashSet<>(urls));
-        Semaphore permits = new Semaphore(maxConcurrency);
-
-        List<Callable<Optional<T>>> tasks = uniqueUrls.stream()
-                .<Callable<Optional<T>>>map(url -> () -> {
-                    permits.acquire();
-                    try {
-                        return task.apply(url);
-                    } finally {
-                        permits.release();
-                    }
-                })
-                .toList();
-
-        Map<String, T> scraped = new LinkedHashMap<>();
-
-        try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
-
-            List<Future<Optional<T>>> futures =
-                    executor.invokeAll(tasks, totalTimeoutMillis, TimeUnit.MILLISECONDS);
-
-            for (int index = 0; index < futures.size(); index++) {
-                collect(futures.get(index), uniqueUrls.get(index), scraped);
-            }
-
-        } catch (InterruptedException exception) {
-            Thread.currentThread().interrupt();
-        }
-
-        return Map.copyOf(scraped);
-    }
-
-    private <T> void collect(
-            Future<Optional<T>> future,
-            String url,
-            Map<String, T> scraped
-    ) throws InterruptedException {
-
-        try {
-            future.get().ifPresent(value -> scraped.put(url, value));
-        } catch (CancellationException exception) {
-            LOGGER.debug("Scraping timed out for {}", url);
-        } catch (ExecutionException exception) {
-            LOGGER.debug("Scraping failed for {}: {}", url, exception.getMessage());
-        }
-    }
-
-    private static String withoutQuery(String url) {
-        try {
-            URI uri = URI.create(url.strip());
-            return new URI(uri.getScheme(), uri.getAuthority(), uri.getPath(), null, null).toString();
-        } catch (Exception exception) {
-            return url;
-        }
+        return enabled ? parallelRunner.runAll(urls, task) : Map.of();
     }
 }
