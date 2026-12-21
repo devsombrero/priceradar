@@ -1,5 +1,6 @@
 package com.github.devsombrero.priceradar.application.usecase;
 
+import com.github.devsombrero.priceradar.application.port.out.ProductPersistenceOutputPort;
 import com.github.devsombrero.priceradar.application.port.out.SearchResultCacheOutputPort;
 import com.github.devsombrero.priceradar.domain.dto.ProductSearchResult;
 import com.github.devsombrero.priceradar.domain.exception.EntityNotFoundException;
@@ -24,11 +25,14 @@ class GetProductDetailsUseCaseTest {
     @Mock
     private SearchResultCacheOutputPort searchResultCacheOutputPort;
 
+    @Mock
+    private ProductPersistenceOutputPort productPersistenceOutputPort;
+
     private GetProductDetailsUseCase useCase;
 
     @BeforeEach
     void setUp() {
-        useCase = new GetProductDetailsUseCase(searchResultCacheOutputPort);
+        useCase = new GetProductDetailsUseCase(searchResultCacheOutputPort, productPersistenceOutputPort);
     }
 
     @Test
@@ -42,9 +46,11 @@ class GetProductDetailsUseCaseTest {
     }
 
     @Test
-    void shouldThrowWhenProductIsNotCached() {
+    void shouldThrowWhenProductIsNeitherCachedNorStored() {
         UUID productId = UUID.randomUUID();
         when(searchResultCacheOutputPort.findByProductId(productId))
+                .thenReturn(Optional.empty());
+        when(productPersistenceOutputPort.findByProductId(productId))
                 .thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> useCase.execute(productId))
@@ -57,6 +63,30 @@ class GetProductDetailsUseCaseTest {
         assertThatThrownBy(() -> useCase.execute(null))
                 .isInstanceOf(EntityNotFoundException.class);
 
-        verifyNoInteractions(searchResultCacheOutputPort);
+        verifyNoInteractions(searchResultCacheOutputPort, productPersistenceOutputPort);
+    }
+
+    @Test
+    void shouldLoadStoredProductWhenCacheExpired() {
+        ProductSearchResult stored = searchResult();
+        UUID productId = stored.product().getId();
+        when(searchResultCacheOutputPort.findByProductId(productId))
+                .thenReturn(Optional.empty());
+        when(productPersistenceOutputPort.findByProductId(productId))
+                .thenReturn(Optional.of(stored));
+
+        assertThat(useCase.execute(productId)).isSameAs(stored);
+    }
+
+    @Test
+    void shouldNotQueryDatabaseWhenProductIsCached() {
+        ProductSearchResult result = searchResult();
+        UUID productId = result.product().getId();
+        when(searchResultCacheOutputPort.findByProductId(productId))
+                .thenReturn(Optional.of(result));
+
+        useCase.execute(productId);
+
+        verifyNoInteractions(productPersistenceOutputPort);
     }
 }

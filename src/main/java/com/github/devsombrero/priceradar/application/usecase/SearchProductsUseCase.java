@@ -1,6 +1,7 @@
 package com.github.devsombrero.priceradar.application.usecase;
 
 import com.github.devsombrero.priceradar.application.port.in.SearchProductsInputPort;
+import com.github.devsombrero.priceradar.application.port.out.ProductPersistenceOutputPort;
 import com.github.devsombrero.priceradar.application.port.out.SearchProviderOutputPort;
 import com.github.devsombrero.priceradar.application.port.out.SearchResultCacheOutputPort;
 import com.github.devsombrero.priceradar.domain.dto.ProductSearchPage;
@@ -20,22 +21,27 @@ public class SearchProductsUseCase implements SearchProductsInputPort {
 
     private final SearchProviderOutputPort searchProviderOutputPort;
     private final SearchResultCacheOutputPort searchResultCacheOutputPort;
+    private final ProductPersistenceOutputPort productPersistenceOutputPort;
     private final int maxResults;
 
     public SearchProductsUseCase(
             final SearchProviderOutputPort searchProviderOutputPort,
-            final SearchResultCacheOutputPort searchResultCacheOutputPort
+            final SearchResultCacheOutputPort searchResultCacheOutputPort,
+            final ProductPersistenceOutputPort productPersistenceOutputPort
     ) {
-        this(searchProviderOutputPort, searchResultCacheOutputPort, DEFAULT_MAX_RESULTS);
+        this(searchProviderOutputPort, searchResultCacheOutputPort,
+                productPersistenceOutputPort, DEFAULT_MAX_RESULTS);
     }
 
     public SearchProductsUseCase(
             final SearchProviderOutputPort searchProviderOutputPort,
             final SearchResultCacheOutputPort searchResultCacheOutputPort,
+            final ProductPersistenceOutputPort productPersistenceOutputPort,
             final int maxResults
     ) {
         this.searchProviderOutputPort = searchProviderOutputPort;
         this.searchResultCacheOutputPort = searchResultCacheOutputPort;
+        this.productPersistenceOutputPort = productPersistenceOutputPort;
         this.maxResults = Math.max(1, maxResults);
     }
 
@@ -93,8 +99,15 @@ public class SearchProductsUseCase implements SearchProductsInputPort {
             }
         }
 
-        List<ProductSearchResult> results =
-                List.copyOf(uniqueResults.values());
+        if (uniqueResults.isEmpty()) {
+            return List.of();
+        }
+
+        // stored results carry the database ids, so the same product page
+        // keeps the same id (and details link) across searches
+        List<ProductSearchResult> results = List.copyOf(
+                productPersistenceOutputPort.saveAll(List.copyOf(uniqueResults.values()))
+        );
 
         searchResultCacheOutputPort.saveAll(results);
 

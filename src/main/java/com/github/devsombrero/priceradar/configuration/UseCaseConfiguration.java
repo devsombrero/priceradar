@@ -2,6 +2,7 @@ package com.github.devsombrero.priceradar.configuration;
 
 import com.github.devsombrero.priceradar.application.port.in.GetProductDetailsInputPort;
 import com.github.devsombrero.priceradar.application.port.in.SearchProductsInputPort;
+import com.github.devsombrero.priceradar.application.port.out.ProductPersistenceOutputPort;
 import com.github.devsombrero.priceradar.application.port.out.SearchProviderOutputPort;
 import com.github.devsombrero.priceradar.application.port.out.SearchResultCacheOutputPort;
 import com.github.devsombrero.priceradar.application.usecase.GetProductDetailsUseCase;
@@ -17,19 +18,22 @@ public class UseCaseConfiguration {
     public SearchProductsInputPort searchProductsUseCase(
             SearchProviderOutputPort searchProviderOutputPort,
             SearchResultCacheOutputPort searchResultCacheOutputPort,
+            ProductPersistenceOutputPort productPersistenceOutputPort,
             @Value("${priceradar.search.max-offers:100}") int maxOffers
     ) {
         return new SearchProductsUseCase(
                 searchProviderOutputPort,
                 searchResultCacheOutputPort,
+                productPersistenceOutputPort,
                 maxOffers
         );
     }
 
     @Bean
     public GetProductDetailsInputPort getProductDetailsUseCase(
-            SearchResultCacheOutputPort searchResultCacheOutputPort
+            SearchResultCacheOutputPort searchResultCacheOutputPort,
+            ProductPersistenceOutputPort productPersistenceOutputPort
     ) {
-        return new GetProductDetailsUseCase(searchResultCacheOutputPort);
+        return new GetProductDetailsUseCase(searchResultCacheOutputPort, productPersistenceOutputPort);
     }
 }
