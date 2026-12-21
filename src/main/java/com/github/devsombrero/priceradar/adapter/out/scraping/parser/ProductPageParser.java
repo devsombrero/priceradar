@@ -1,8 +1,13 @@
 package com.github.devsombrero.priceradar.adapter.out.scraping.parser;
 
+import com.github.devsombrero.priceradar.adapter.out.ecommerce.StoreSelectors;
 import com.github.devsombrero.priceradar.adapter.out.scraping.model.ScrapedProduct;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
+import org.jsoup.nodes.Entities;
+import org.jsoup.parser.Parser;
+import org.jsoup.select.Elements;
+import org.jsoup.select.Selector;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
@@ -18,9 +23,10 @@ import java.util.Optional;
 /**
  * Reads product data from an e-commerce page.
  * Sources, in priority order:
- * 1. JSON-LD schema.org Product
- * 2. OpenGraph / product meta tags
- * 3. schema.org microdata (itemprop)
+ * 1. Store-specific CSS selectors, when the store is known
+ * 2. JSON-LD schema.org Product
+ * 3. OpenGraph / product meta tags
+ * 4. schema.org microdata (itemprop)
  */
 @Component
 public class ProductPageParser {
@@ -35,14 +41,138 @@ public class ProductPageParser {
     }
 
     public Optional<ScrapedProduct> parse(Document document) {
+        return parse(document, StoreSelectors.NONE);
+    }
 
+    public Optional<ScrapedProduct> parse(Document document, StoreSelectors selectors) {
+
+        ScrapedProduct fromStore = parseStoreSelectors(document, selectors);
         ScrapedProduct fromJsonLd = parseJsonLd(document);
         ScrapedProduct fromMeta = parseMetaTags(document);
         ScrapedProduct fromMicrodata = parseMicrodata(document);
 
-        ScrapedProduct merged = merge(fromJsonLd, fromMeta, fromMicrodata);
+        ScrapedProduct merged = merge(fromStore, fromJsonLd, fromMeta, fromMicrodata);
 
         return merged.isEmpty() ? Optional.empty() : Optional.of(merged);
+    }
+
+    private ScrapedProduct parseStoreSelectors(Document document, StoreSelectors selectors) {
+
+        if (selectors == null || selectors.isEmpty()) {
+            return emptyProduct();
+        }
+
+        String price = firstSelected(document, selectors.price());
+
+        return new ScrapedProduct(
+                firstSelected(document, selectors.name()),
+                firstDescription(document, selectors.description()),
+                absoluteUrl(document, firstImage(document, selectors.image())),
+                priceNormalizer.normalize(price).orElse(null),
+                null
+        );
+    }
+
+    private String firstSelected(Document document, List<String> selectors) {
+
+        for (String selector : selectors) {
+            Element element = selectFirst(document, selector);
+
+            if (element == null) {
+                continue;
+            }
+
+            String value = element.hasAttr("content")
+                    ? clean(element.attr("content"))
+                    : clean(element.text());
+
+            if (value != null) {
+                return value;
+            }
+        }
+
+        return null;
+    }
+
+    private String firstImage(Document document, List<String> selectors) {
+
+        for (String selector : selectors) {
+            Element element = selectFirst(document, selector);
+
+            if (element == null) {
+                continue;
+            }
+
+            for (String attribute : List.of("data-old-hires", "data-zoom-image", "data-src", "src", "content", "href")) {
+                String value = clean(element.attr(attribute));
+
+                if (value != null && !value.startsWith("data:")) {
+                    return value;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * A selector that matches many elements (e.g. "#feature-bullets li") becomes a list;
+     * a single element keeps its HTML so the description formatter can keep its structure.
+     */
+    private String firstDescription(Document document, List<String> selectors) {
+
+        for (String selector : selectors) {
+            Elements elements = selectAll(document, selector);
+
+            if (elements.isEmpty()) {
+                continue;
+            }
+
+            if (elements.size() == 1) {
+                String html = clean(elements.first().html());
+
+                if (html != null) {
+                    return html;
+                }
+                continue;
+            }
+
+            StringBuilder list = new StringBuilder("<ul>");
+
+            for (Element element : elements) {
+                String text = clean(element.text());
+
+                if (text != null) {
+                    list.append("<li>")
+                            .append(Entities.escape(text))
+                            .append("</li>");
+                }
+            }
+
+            list.append("</ul>");
+
+            if (list.length() > "<ul></ul>".length()) {
+                return list.toString();
+            }
+        }
+
+        return null;
+    }
+
+    private Element selectFirst(Document document, String selector) {
+        try {
+            return document.selectFirst(selector);
+        } catch (Selector.SelectorParseException exception) {
+            return null;
+        }
+    }
+
+    private Elements selectAll(Document document, String selector) {
+        try {
+            return document.select(selector);
+        } catch (Selector.SelectorParseException exception) {
+            return new Elements();
+        }
     }
 
     private ScrapedProduct parseJsonLd(Document document) {
@@ -363,7 +493,12 @@ public class ProductPageParser {
             return null;
         }
 
-        return clean(node.asString());
+        String value = node.asString();
+
+        // JSON-LD strings often carry HTML entities ("24&rdquo;")
+        return clean(value.indexOf('&') >= 0
+                ? Parser.unescapeEntities(value, false)
+                : value);
     }
 
     private String firstNonBlank(String... values) {

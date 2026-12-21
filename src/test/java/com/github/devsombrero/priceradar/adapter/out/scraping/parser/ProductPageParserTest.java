@@ -1,11 +1,14 @@
 package com.github.devsombrero.priceradar.adapter.out.scraping.parser;
 
+import com.github.devsombrero.priceradar.adapter.out.ecommerce.StoreSelectors;
+import com.github.devsombrero.priceradar.adapter.out.ecommerce.store.AmazonStore;
 import com.github.devsombrero.priceradar.adapter.out.scraping.model.ScrapedProduct;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 import static com.github.devsombrero.priceradar.mock.ProductPageMockData.JSON_LD_GRAPH_PAGE;
 import static com.github.devsombrero.priceradar.mock.ProductPageMockData.JSON_LD_PAGE;
@@ -231,5 +234,95 @@ class ProductPageParserTest {
         return "<html><head><script type=\"application/ld+json\">"
                 + json
                 + "</script></head><body></body></html>";
+    }
+
+    @Test
+    void shouldPreferStoreSelectorsOverGenericMetaTags() {
+        String html = """
+                <html><head>
+                <meta property="og:title" content="Amazon">
+                <meta property="og:image" content="https://m.media-amazon.com/share-icon.png">
+                <script type="application/ld+json">
+                  {"@type": "Product", "name": "Monitor", "offers": {"price": "662.11", "priceCurrency": "BRL"}}
+                </script>
+                </head><body>
+                <span id="productTitle">  Monitor PC Gamer LG 24 IPS 100Hz  </span>
+                <div id="corePrice_feature_div">
+                  <span class="a-price a-text-price"><span class="a-offscreen">R$ 899,00</span></span>
+                  <span class="a-price"><span class="a-offscreen">R$ 649,90</span></span>
+                </div>
+                <img id="landingImage" src="data:image/gif;base64,AAA"
+                     data-old-hires="https://m.media-amazon.com/images/I/monitor.jpg">
+                <div id="feature-bullets"><ul>
+                  <li><span>Tela IPS de 24 polegadas</span></li>
+                  <li><span>Taxa de 100Hz</span></li>
+                </ul></div>
+                </body></html>
+                """;
+
+        ScrapedProduct product = parser
+                .parse(document(html), new AmazonStore().selectors())
+                .orElseThrow();
+
+        assertThat(product.name()).isEqualTo("Monitor PC Gamer LG 24 IPS 100Hz");
+        assertThat(product.price()).isEqualByComparingTo("649.90");
+        assertThat(product.currency()).isEqualTo("BRL");
+        assertThat(product.imageUrl()).isEqualTo("https://m.media-amazon.com/images/I/monitor.jpg");
+        assertThat(product.description())
+                .isEqualTo("<ul><li>Tela IPS de 24 polegadas</li><li>Taxa de 100Hz</li></ul>");
+    }
+
+    @Test
+    void shouldFallBackToJsonLdWhenStoreSelectorsFindNothing() {
+        ScrapedProduct product = parser
+                .parse(document(JSON_LD_PAGE), new AmazonStore().selectors())
+                .orElseThrow();
+
+        assertThat(product.name()).isEqualTo(SCRAPED_NAME);
+        assertThat(product.price()).isEqualByComparingTo("4299.90");
+        assertThat(product.currency()).isEqualTo(SCRAPED_CURRENCY);
+    }
+
+    @Test
+    void shouldReadSelectorContentAttributeAndKeepSingleDescriptionHtml() {
+        String html = """
+                <html><body>
+                <meta itemprop="price" content="1299.90">
+                <div class="desc"><p>Linha 1</p><p>Linha 2</p></div>
+                </body></html>
+                """;
+        StoreSelectors selectors = new StoreSelectors(
+                List.of(), List.of("meta[itemprop=price]"), List.of(), List.of(".desc"));
+
+        ScrapedProduct product = parser.parse(document(html), selectors).orElseThrow();
+
+        assertThat(product.price()).isEqualByComparingTo("1299.90");
+        assertThat(product.description())
+                .contains("<p>Linha 1</p>")
+                .contains("<p>Linha 2</p>");
+    }
+
+    @Test
+    void shouldIgnoreInvalidSelectors() {
+        StoreSelectors broken = new StoreSelectors(
+                List.of("[[invalid"), List.of(":::"), List.of("img["), List.of("<<"));
+
+        ScrapedProduct product = parser.parse(document(JSON_LD_PAGE), broken).orElseThrow();
+
+        assertThat(product.name()).isEqualTo(SCRAPED_NAME);
+    }
+
+    @Test
+    void shouldDecodeHtmlEntitiesInJsonLdText() {
+        String html = jsonLdPage("""
+                {"@type": "Product", "name": "Monitor LG 24&rdquo; IPS",
+                 "description": "Frete GR&Aacute;TIS e &oacute;timos pre&ccedil;os",
+                 "offers": {"price": "662.11"}}
+                """);
+
+        ScrapedProduct product = parse(html);
+
+        assertThat(product.name()).isEqualTo("Monitor LG 24” IPS");
+        assertThat(product.description()).isEqualTo("Frete GRÁTIS e ótimos preços");
     }
 }
