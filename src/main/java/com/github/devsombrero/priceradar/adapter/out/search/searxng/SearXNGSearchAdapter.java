@@ -6,6 +6,7 @@ import com.github.devsombrero.priceradar.adapter.out.scraping.ProductPageScraper
 import com.github.devsombrero.priceradar.adapter.out.scraping.model.ScrapedProduct;
 import com.github.devsombrero.priceradar.adapter.out.search.searxng.client.SearXNGClient;
 import com.github.devsombrero.priceradar.adapter.out.search.searxng.mapper.SearXNGResultMapper;
+import com.github.devsombrero.priceradar.adapter.out.support.WebUrls;
 import com.github.devsombrero.priceradar.domain.dto.ProductSearchResult;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -58,7 +59,9 @@ public class SearXNGSearchAdapter {
             if (productStore.isPresent()) {
                 productResults.add(new StoreResult(raw, url.get(), productStore.get()));
             } else if (storeRegistry.findListingStore(url.get()).isPresent()) {
-                listingUrls.add(url.get());
+                // query strings of found listings only carry tracking parameters,
+                // and some stores disallow crawling listings with parameters
+                listingUrls.add(WebUrls.withoutQuery(url.get()));
             }
         }
 

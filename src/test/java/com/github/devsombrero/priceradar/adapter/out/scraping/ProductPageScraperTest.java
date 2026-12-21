@@ -5,7 +5,9 @@ import com.github.devsombrero.priceradar.adapter.out.ecommerce.StoreSelectors;
 import com.github.devsombrero.priceradar.adapter.out.ecommerce.store.KabumStore;
 import com.github.devsombrero.priceradar.adapter.out.ecommerce.store.MercadoLivreStore;
 import com.github.devsombrero.priceradar.adapter.out.scraping.fetcher.HtmlPageFetcher;
+import com.github.devsombrero.priceradar.adapter.out.scraping.listing.JsonLdItemListExtractor;
 import com.github.devsombrero.priceradar.adapter.out.scraping.model.ScrapedProduct;
+import com.github.devsombrero.priceradar.adapter.out.scraping.parser.PriceNormalizer;
 import com.github.devsombrero.priceradar.adapter.out.scraping.parser.ProductPageParser;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
@@ -154,6 +156,7 @@ class ProductPageScraperTest {
                 new EcommerceStoreRegistry(
                         List.of(new KabumStore(), new MercadoLivreStore()), "", true),
                 List.of(),
+                new JsonLdItemListExtractor(new PriceNormalizer()),
                 enabled,
                 maxConcurrency,
                 totalTimeoutMillis
