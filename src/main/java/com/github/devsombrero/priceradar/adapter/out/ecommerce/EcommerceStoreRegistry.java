@@ -122,6 +122,24 @@ public class EcommerceStoreRegistry {
     }
 
     /**
+     * One search engine query per searchable store that has no search page
+     * of its own, e.g. "monitor site:amazon.com.br/dp". Stores with a search
+     * page already contribute their listing directly. Keyed by store id.
+     */
+    public Map<String, String> perStoreQueries(String query) {
+
+        Map<String, String> queries = new LinkedHashMap<>();
+
+        for (EcommerceStore store : searchableStores()) {
+            if (store.searchPageUrl(query).isEmpty()) {
+                queries.put(store.id(), query + " " + store.siteFilter());
+            }
+        }
+
+        return queries;
+    }
+
+    /**
      * Stores included in the search engine filter.
      */
     public List<EcommerceStore> searchableStores() {

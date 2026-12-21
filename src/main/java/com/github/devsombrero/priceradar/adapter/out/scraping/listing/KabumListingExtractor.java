@@ -21,7 +21,7 @@ import java.util.Optional;
  * (cash price) and, during flash sales, an "offer" with its own prices.
  */
 @Component
-public class KabumListingExtractor implements ListingExtractor {
+public class KabumListingExtractor implements StoreListingExtractor {
 
     private static final String PRODUCT_URL = "https://www.kabum.com.br/produto/%s/%s";
     private static final int MAX_DEPTH = 12;

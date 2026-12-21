@@ -128,7 +128,7 @@ class ProductSearchAdapterTest {
 
     private ProductSearchAdapter adapter(int maxOffers, int maxListingPages) {
         return new ProductSearchAdapter(searXNGSearchAdapter, productPageScraper,
-                new ListedProductMapper(), storeRegistry, maxOffers, maxListingPages);
+                new ListedProductMapper(), storeRegistry, maxOffers, maxListingPages, 1.0);
     }
 
     private static ListedProduct listed(String url) {

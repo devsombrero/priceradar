@@ -4,6 +4,7 @@ import com.github.devsombrero.priceradar.adapter.out.ecommerce.store.AmazonStore
 import com.github.devsombrero.priceradar.adapter.out.ecommerce.store.KabumStore;
 import com.github.devsombrero.priceradar.adapter.out.ecommerce.store.MercadoLivreStore;
 import com.github.devsombrero.priceradar.adapter.out.ecommerce.store.PontoStore;
+import com.github.devsombrero.priceradar.adapter.out.ecommerce.store.WazStore;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
@@ -12,6 +13,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.entry;
 
 class EcommerceStoreRegistryTest {
 
@@ -147,5 +149,16 @@ class EcommerceStoreRegistryTest {
 
         assertThat(registry.storeSearchPages("Monitor Gamer 27\""))
                 .containsOnlyKeys("https://www.kabum.com.br/busca/monitor-gamer-27");
+    }
+
+    @Test
+    void shouldBuildOneQueryPerSearchableStoreWithoutSearchPage() {
+        EcommerceStoreRegistry registry = new EcommerceStoreRegistry(
+                List.of(new KabumStore(), new AmazonStore(), new PontoStore(), new MercadoLivreStore(), new WazStore()),
+                "", true);
+
+        assertThat(registry.perStoreQueries("monitor")).containsExactly(
+                entry("amazon", "monitor site:amazon.com.br/dp"),
+                entry("ponto", "monitor site:pontofrio.com.br OR site:ponto.com.br"));
     }
 }

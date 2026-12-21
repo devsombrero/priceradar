@@ -10,8 +10,5 @@ import java.util.List;
  */
 public interface ListingExtractor {
 
-    /** Id of the store this extractor reads, as in EcommerceStore.id(). */
-    String storeId();
-
     List<ListedProduct> extract(Document document);
 }

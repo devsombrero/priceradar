@@ -1,5 +1,6 @@
 package com.github.devsombrero.priceradar.application.usecase;
 
+import com.github.devsombrero.priceradar.application.port.out.ProductPersistenceOutputPort;
 import com.github.devsombrero.priceradar.application.port.out.SearchProviderOutputPort;
 import com.github.devsombrero.priceradar.application.port.out.SearchResultCacheOutputPort;
 import com.github.devsombrero.priceradar.domain.dto.ProductSearchPage;
@@ -31,6 +32,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -46,14 +48,20 @@ class SearchProductsUseCaseTest {
     @Mock
     private SearchResultCacheOutputPort searchResultCacheOutputPort;
 
+    @Mock
+    private ProductPersistenceOutputPort productPersistenceOutputPort;
+
     private SearchProductsUseCase useCase;
 
     @BeforeEach
     void setUp() {
         useCase = new SearchProductsUseCase(
                 searchProviderOutputPort,
-                searchResultCacheOutputPort
+                searchResultCacheOutputPort,
+                productPersistenceOutputPort
         );
+        lenient().when(productPersistenceOutputPort.saveAll(anyList()))
+                .thenAnswer(invocation -> invocation.getArgument(0));
     }
 
     @ParameterizedTest
@@ -269,7 +277,7 @@ class SearchProductsUseCaseTest {
 
     @Test
     void shouldCollectUpToConfiguredMaximum() {
-        useCase = new SearchProductsUseCase(searchProviderOutputPort, searchResultCacheOutputPort, 100);
+        useCase = new SearchProductsUseCase(searchProviderOutputPort, searchResultCacheOutputPort, productPersistenceOutputPort, 100);
         givenProviderReturns(searchResults("Store", "https://s.com/", 0, 150));
 
         assertThat(useCase.execute(QUERY)).hasSize(100);
@@ -282,5 +290,26 @@ class SearchProductsUseCaseTest {
 
         assertThat(useCase.execute(QUERY, 1, 20).items()).isEmpty();
         verify(searchResultCacheOutputPort, never()).saveQueryResults(anyString(), anyList());
+    }
+
+    @Test
+    void shouldReturnAndCacheStoredResultsWithDatabaseIds() {
+        ProductSearchResult found = searchResult("Store A", "https://a.com/1");
+        ProductSearchResult stored = searchResult("Store A", "https://a.com/1");
+        givenProviderReturns(List.of(found));
+        when(productPersistenceOutputPort.saveAll(List.of(found))).thenReturn(List.of(stored));
+
+        List<ProductSearchResult> results = useCase.execute(QUERY);
+
+        assertThat(results).containsExactly(stored);
+        verify(searchResultCacheOutputPort).saveAll(List.of(stored));
+    }
+
+    @Test
+    void shouldNotStoreWhenNothingWasFound() {
+        givenProviderReturns(List.of());
+
+        assertThat(useCase.execute(QUERY)).isEmpty();
+        verify(productPersistenceOutputPort, never()).saveAll(anyList());
     }
 }

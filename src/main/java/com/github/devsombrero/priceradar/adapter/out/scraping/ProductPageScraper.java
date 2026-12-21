@@ -5,11 +5,12 @@ import com.github.devsombrero.priceradar.adapter.out.ecommerce.EcommerceStoreReg
 import com.github.devsombrero.priceradar.adapter.out.ecommerce.StoreSelectors;
 import com.github.devsombrero.priceradar.adapter.out.scraping.concurrent.BoundedParallelRunner;
 import com.github.devsombrero.priceradar.adapter.out.scraping.fetcher.HtmlPageFetcher;
+import com.github.devsombrero.priceradar.adapter.out.scraping.listing.JsonLdItemListExtractor;
 import com.github.devsombrero.priceradar.adapter.out.scraping.listing.ListingExtractor;
+import com.github.devsombrero.priceradar.adapter.out.scraping.listing.StoreListingExtractor;
 import com.github.devsombrero.priceradar.adapter.out.scraping.model.ListedProduct;
 import com.github.devsombrero.priceradar.adapter.out.scraping.model.ScrapedProduct;
 import com.github.devsombrero.priceradar.adapter.out.scraping.parser.ProductPageParser;
-import com.github.devsombrero.priceradar.adapter.out.support.WebUrls;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -37,6 +38,7 @@ public class ProductPageScraper {
     private final ProductPageParser productPageParser;
     private final EcommerceStoreRegistry storeRegistry;
     private final Map<String, ListingExtractor> listingExtractors;
+    private final ListingExtractor defaultListingExtractor;
     private final boolean enabled;
     private final BoundedParallelRunner parallelRunner;
 
@@ -44,7 +46,8 @@ public class ProductPageScraper {
             HtmlPageFetcher htmlPageFetcher,
             ProductPageParser productPageParser,
             EcommerceStoreRegistry storeRegistry,
-            List<ListingExtractor> listingExtractors,
+            List<StoreListingExtractor> listingExtractors,
+            JsonLdItemListExtractor defaultListingExtractor,
             @Value("${priceradar.scraping.enabled:true}") boolean enabled,
             @Value("${priceradar.scraping.max-concurrency:8}") int maxConcurrency,
             @Value("${priceradar.scraping.total-timeout-millis:10000}") long totalTimeoutMillis
@@ -54,10 +57,11 @@ public class ProductPageScraper {
         this.storeRegistry = storeRegistry;
         this.listingExtractors = listingExtractors.stream()
                 .collect(Collectors.toUnmodifiableMap(
-                        ListingExtractor::storeId,
+                        StoreListingExtractor::storeId,
                         Function.identity(),
                         (first, second) -> first
                 ));
+        this.defaultListingExtractor = defaultListingExtractor;
         this.enabled = enabled;
         this.parallelRunner = new BoundedParallelRunner(maxConcurrency, totalTimeoutMillis);
     }
@@ -96,9 +100,9 @@ public class ProductPageScraper {
     }
 
     /**
-     * Reads the product list of a store listing page. The query string is
-     * dropped: it only carries tracking parameters, and some stores disallow
-     * crawling search pages with parameters.
+     * Reads the product list of a store listing page, with the store's own
+     * extractor or, without one, from its JSON-LD ItemList. The URL is
+     * fetched as given: callers drop tracking parameters beforehand.
      */
     public List<ListedProduct> scrapeListing(String url) {
 
@@ -112,14 +116,11 @@ public class ProductPageScraper {
             return List.of();
         }
 
-        ListingExtractor extractor = listingExtractors.get(store.get().id());
-
-        if (extractor == null) {
-            return List.of();
-        }
+        ListingExtractor extractor =
+                listingExtractors.getOrDefault(store.get().id(), defaultListingExtractor);
 
         try {
-            return htmlPageFetcher.fetch(WebUrls.withoutQuery(url))
+            return htmlPageFetcher.fetch(url)
                     .map(extractor::extract)
                     .orElse(List.of());
         } catch (RuntimeException exception) {
