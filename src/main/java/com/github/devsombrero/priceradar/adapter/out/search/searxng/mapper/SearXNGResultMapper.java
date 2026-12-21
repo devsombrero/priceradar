@@ -1,21 +1,17 @@
 package com.github.devsombrero.priceradar.adapter.out.search.searxng.mapper;
 
 import com.github.devsombrero.priceradar.adapter.out.ecommerce.EcommerceStore;
+import com.github.devsombrero.priceradar.adapter.out.scraping.model.PriceQuote;
 import com.github.devsombrero.priceradar.adapter.out.scraping.model.ScrapedProduct;
+import com.github.devsombrero.priceradar.adapter.out.search.factory.ProductSearchResultFactory;
 import com.github.devsombrero.priceradar.adapter.out.search.searxng.extractor.PriceExtractor;
+import com.github.devsombrero.priceradar.adapter.out.support.WebUrls;
 import com.github.devsombrero.priceradar.domain.dto.ProductSearchResult;
-import com.github.devsombrero.priceradar.domain.model.Offer;
-import com.github.devsombrero.priceradar.domain.model.Product;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
-import java.math.BigDecimal;
-import java.net.URI;
-import java.time.LocalDateTime;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
-import java.util.UUID;
 
 @Component
 public class SearXNGResultMapper {
@@ -80,34 +76,16 @@ public class SearXNGResultMapper {
 
         String storeName = store != null
                 ? store.displayName()
-                : extractStoreName(url);
+                : WebUrls.hostWithoutWww(url).orElse(null);
 
         if (storeName == null) {
             return Optional.empty();
         }
 
-        boolean hasScrapedPrice =
-                scrapedProduct != null && scrapedProduct.hasValidPrice();
+        Optional<PriceQuote> offerPrice = resolvePrice(title, description, scrapedProduct);
 
-        BigDecimal price;
-        String offerCurrency;
-
-        if (hasScrapedPrice) {
-            price = scrapedProduct.price();
-            offerCurrency = scrapedProduct.currency() != null
-                    ? scrapedProduct.currency()
-                    : currency;
-        } else {
-            Optional<BigDecimal> extractedPrice =
-                    priceExtractor.extract(title, description);
-
-            if (extractedPrice.isEmpty()
-                    || extractedPrice.get().signum() <= 0) {
-                return Optional.empty();
-            }
-
-            price = extractedPrice.get();
-            offerCurrency = currency;
+        if (offerPrice.isEmpty()) {
+            return Optional.empty();
         }
 
         if (store != null) {
@@ -120,48 +98,37 @@ public class SearXNGResultMapper {
             imageUrl = firstNonNull(scrapedProduct.imageUrl(), imageUrl);
         }
 
-        return Optional.of(createProductSearchResult(
+        return Optional.of(ProductSearchResultFactory.create(
                 title,
                 description,
                 imageUrl,
-                url,
                 storeName,
-                price,
-                offerCurrency
+                url,
+                offerPrice.get().amount(),
+                offerPrice.get().currency()
         ));
     }
 
-    private ProductSearchResult createProductSearchResult(
+    /**
+     * The scraped page price when valid (with its currency, else the configured
+     * one); otherwise the price written in the search snippet.
+     */
+    private Optional<PriceQuote> resolvePrice(
             String title,
             String description,
-            String imageUrl,
-            String url,
-            String storeName,
-            BigDecimal price,
-            String offerCurrency
+            ScrapedProduct scrapedProduct
     ) {
 
-        UUID productId = UUID.randomUUID();
+        if (scrapedProduct != null && scrapedProduct.hasValidPrice()) {
+            return Optional.of(new PriceQuote(
+                    scrapedProduct.price(),
+                    firstNonNull(scrapedProduct.currency(), currency)
+            ));
+        }
 
-        Product product = new Product(
-                productId,
-                title,
-                description,
-                imageUrl
-        );
-
-        Offer offer = new Offer(
-                UUID.randomUUID(),
-                productId,
-                storeName,
-                url,
-                price,
-                offerCurrency
-        );
-
-        offer.setLastCheckedAt(LocalDateTime.now());
-
-        return new ProductSearchResult(product, offer);
+        return priceExtractor.extract(title, description)
+                .filter(price -> price.signum() > 0)
+                .map(price -> new PriceQuote(price, currency));
     }
 
     private String firstNonNull(String preferred, String fallback) {
@@ -179,38 +146,7 @@ public class SearXNGResultMapper {
         return text.strip();
     }
 
-    private String extractStoreName(String url) {
-
-        try {
-            String host = URI.create(url).getHost();
-
-            if (host == null) {
-                return null;
-            }
-
-            return host.toLowerCase(Locale.ROOT)
-                    .replaceFirst("^www\\.", "");
-
-        } catch (IllegalArgumentException exception) {
-            return null;
-        }
-    }
-
     private boolean isValidUrl(String value) {
-
-        if (value == null || value.isBlank()) {
-            return false;
-        }
-
-        try {
-            URI uri = URI.create(value);
-
-            return uri.getHost() != null
-                    && ("https".equalsIgnoreCase(uri.getScheme())
-                    || "http".equalsIgnoreCase(uri.getScheme()));
-
-        } catch (IllegalArgumentException exception) {
-            return false;
-        }
+        return WebUrls.isHttpUrl(value);
     }
 }
