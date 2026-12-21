@@ -26,6 +26,8 @@ priceradar:
       per-store-queries: true
     # offers collected per query (cached and served page by page)
     max-offers: 100
+    # maximum share of the offers a single store may take
+    max-store-share: 0.5
     page-size: 20
   ecommerce:
     # empty = all stores; ids: mercadolivre, kabum, magalu, amazon, terabyte, pichau,

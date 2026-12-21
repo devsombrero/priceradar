@@ -65,4 +65,32 @@ public final class OfferMerger {
 
         return List.copyOf(unique.values());
     }
+
+    /**
+     * Mixes the stores: offers are grouped by store (keeping each store's
+     * order), each store keeps at most {@code maxPerStore} offers, and the
+     * groups are interleaved so every page shows several stores while they
+     * still have offers. At most {@code max} offers are returned.
+     */
+    public static List<ProductSearchResult> balanceByStore(
+            List<ProductSearchResult> offers,
+            int maxPerStore,
+            int max
+    ) {
+
+        Map<String, List<ProductSearchResult>> byStore = new LinkedHashMap<>();
+
+        for (ProductSearchResult offer : offers) {
+            List<ProductSearchResult> storeOffers = byStore.computeIfAbsent(
+                    offer.offer().getStoreName(), store -> new ArrayList<>());
+
+            if (storeOffers.size() < maxPerStore) {
+                storeOffers.add(offer);
+            }
+        }
+
+        List<ProductSearchResult> balanced = roundRobin(byStore.values());
+
+        return List.copyOf(balanced.subList(0, Math.min(max, balanced.size())));
+    }
 }

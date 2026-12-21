@@ -23,14 +23,16 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Collects offers from every source:
  * 1. SearXNG results that are product pages of supported stores;
  * 2. listing pages: the stores' own search pages plus the category and
  *    search pages SearXNG returned, each one yielding dozens of products.
- * Offers are de-duplicated by URL and listing products are interleaved by
- * store so a single store does not fill every slot.
+ * Offers are de-duplicated by page, each store is limited to a share of
+ * the results, and stores are interleaved so a store with a large listing
+ * (KaBuM! returns 60 products per page) does not fill every page.
  */
 @Component
 @Slf4j
@@ -45,6 +47,8 @@ public class ProductSearchAdapter implements SearchProviderOutputPort {
     private final int maxOffers;
     @Value("${priceradar.scraping.max-listing-pages:6}")
     private final int maxListingPages;
+    @Value("${priceradar.search.max-store-share:0.5}")
+    private final double maxStoreShare;
 
     @Override
     public List<ProductSearchResult> search(String query) {
@@ -71,18 +75,23 @@ public class ProductSearchAdapter implements SearchProviderOutputPort {
         List<ProductSearchResult> searxngOffers = searxng == null ? List.of() : searxng.offers();
         List<ProductSearchResult> listedOffers = interleaveByStore(listingsToScrape, listings);
 
-        List<ProductSearchResult> offers = OfferMerger.uniqueByPage(maxOffers, searxngOffers, listedOffers);
+        List<ProductSearchResult> offers = OfferMerger.balanceByStore(
+                OfferMerger.uniqueByPage(Integer.MAX_VALUE, searxngOffers, listedOffers),
+                maxOffersPerStore(),
+                maxOffers
+        );
 
         LOGGER.info(
                 "Search '{}': SearXNG {} results / {} offers, {} of {} listing pages read, "
-                        + "{} listed products, {} offers returned",
+                        + "{} listed products, {} offers returned {}",
                 query,
                 searxng == null ? 0 : searxng.rawResults(),
                 searxngOffers.size(),
                 listings.size(),
                 listingsToScrape.size(),
                 listedOffers.size(),
-                offers.size()
+                offers.size(),
+                countByStore(offers)
         );
 
         if (offers.isEmpty() && searxngFailure != null) {
@@ -90,6 +99,16 @@ public class ProductSearchAdapter implements SearchProviderOutputPort {
         }
 
         return offers;
+    }
+
+    private int maxOffersPerStore() {
+        double share = maxStoreShare <= 0 || maxStoreShare > 1 ? 1 : maxStoreShare;
+        return Math.max(1, (int) Math.ceil(maxOffers * share));
+    }
+
+    private static Map<String, Long> countByStore(List<ProductSearchResult> offers) {
+        return offers.stream().collect(Collectors.groupingBy(
+                offer -> offer.offer().getStoreName(), LinkedHashMap::new, Collectors.counting()));
     }
 
     private List<ProductSearchResult> interleaveByStore(
