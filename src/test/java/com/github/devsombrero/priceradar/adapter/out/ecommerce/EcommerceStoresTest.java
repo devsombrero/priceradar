@@ -5,17 +5,19 @@ import com.github.devsombrero.priceradar.adapter.out.ecommerce.store.AmericanasS
 import com.github.devsombrero.priceradar.adapter.out.ecommerce.store.CarrefourStore;
 import com.github.devsombrero.priceradar.adapter.out.ecommerce.store.CasasBahiaStore;
 import com.github.devsombrero.priceradar.adapter.out.ecommerce.store.FastShopStore;
+import com.github.devsombrero.priceradar.adapter.out.ecommerce.store.IbyteStore;
 import com.github.devsombrero.priceradar.adapter.out.ecommerce.store.KabumStore;
 import com.github.devsombrero.priceradar.adapter.out.ecommerce.store.MagaluStore;
 import com.github.devsombrero.priceradar.adapter.out.ecommerce.store.MercadoLivreStore;
 import com.github.devsombrero.priceradar.adapter.out.ecommerce.store.PichauStore;
 import com.github.devsombrero.priceradar.adapter.out.ecommerce.store.PontoStore;
 import com.github.devsombrero.priceradar.adapter.out.ecommerce.store.TerabyteStore;
+import com.github.devsombrero.priceradar.adapter.out.ecommerce.store.WazStore;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.net.URI;
 import java.util.List;
@@ -185,5 +187,22 @@ class EcommerceStoresTest {
     void storesWithoutListingSupportShouldNotOfferSearchPages() {
         assertThat(new AmazonStore().searchPageUrl("monitor")).isEmpty();
         assertThat(new AmazonStore().isListingUrl(URI.create("https://www.amazon.com.br/s?k=monitor"))).isFalse();
+    }
+
+    @Test
+    void vtexStoresShouldBuildLowerCaseFullTextSearchUrl() {
+        assertThat(new WazStore().searchPageUrl("  Monitor   Gamer PS5 "))
+                .contains("https://www.waz.com.br/monitor%20gamer%20ps5?_q=monitor%20gamer%20ps5&map=ft");
+        assertThat(new IbyteStore().searchPageUrl("SSD 1TB"))
+                .contains("https://www.ibyte.com.br/ssd%201tb?_q=ssd%201tb&map=ft");
+        assertThat(new WazStore().searchPageUrl(" ")).isEmpty();
+    }
+
+    @Test
+    void vtexStoresShouldRecognizeProductPages() {
+        assertThat(new WazStore().isProductUrl(URI.create("https://www.waz.com.br/monitor-samsung-g5/p"))).isTrue();
+        assertThat(new IbyteStore().isProductUrl(URI.create("https://www.ibyte.com.br/monitor-ox-27/p"))).isTrue();
+        assertThat(new WazStore().isProductUrl(URI.create("https://www.waz.com.br/monitores"))).isFalse();
+        assertThat(new WazStore().pageScrapingAllowed()).isTrue();
     }
 }

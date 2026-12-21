@@ -26,7 +26,7 @@ priceradar:
     page-size: 20
   ecommerce:
     # empty = all stores; ids: mercadolivre, kabum, magalu, amazon, terabyte, pichau,
-    # casasbahia, ponto, americanas, carrefour, fastshop
+    # casasbahia, ponto, americanas, carrefour, fastshop, waz, ibyte
     enabled-stores: ${PRICERADAR_ECOMMERCE_STORES:}
     site-filter-enabled: true
     # stores that block scraping (mercadolivre, magalu, terabyte, pichau) have no
