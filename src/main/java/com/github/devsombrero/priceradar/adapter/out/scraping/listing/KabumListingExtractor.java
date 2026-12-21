@@ -1,18 +1,18 @@
 package com.github.devsombrero.priceradar.adapter.out.scraping.listing;
 
 import com.github.devsombrero.priceradar.adapter.out.scraping.model.ListedProduct;
+import com.github.devsombrero.priceradar.adapter.out.scraping.support.JsonValues;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 import org.springframework.stereotype.Component;
-import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * KaBuM! listing pages are Next.js pages: the product list is embedded in
@@ -23,7 +23,6 @@ import java.util.Map;
 @Component
 public class KabumListingExtractor implements ListingExtractor {
 
-    private static final JsonMapper JSON_MAPPER = JsonMapper.shared();
     private static final String PRODUCT_URL = "https://www.kabum.com.br/produto/%s/%s";
     private static final int MAX_DEPTH = 12;
 
@@ -51,49 +50,17 @@ public class KabumListingExtractor implements ListingExtractor {
             return List.of();
         }
 
-        JsonNode root;
-
-        try {
-            root = JSON_MAPPER.readTree(script.data());
-        } catch (JacksonException exception) {
-            return List.of();
-        }
-
         Map<String, ListedProduct> products = new LinkedHashMap<>();
-        collect(root, products, 0);
+
+        JsonValues.parse(script.data())
+                .map(root -> JsonValues.findObjects(root, this::isProduct, MAX_DEPTH))
+                .orElse(List.of())
+                .stream()
+                .map(this::toListedProduct)
+                .filter(product -> product != null && product.isValid())
+                .forEach(product -> products.putIfAbsent(product.url(), product));
 
         return List.copyOf(products.values());
-    }
-
-    private void collect(JsonNode node, Map<String, ListedProduct> products, int depth) {
-
-        if (node == null || depth > MAX_DEPTH) {
-            return;
-        }
-
-        if (node.isArray()) {
-            for (JsonNode child : node) {
-                collect(child, products, depth + 1);
-            }
-            return;
-        }
-
-        if (!node.isObject()) {
-            return;
-        }
-
-        if (isProduct(node)) {
-            ListedProduct product = toListedProduct(node);
-
-            if (product != null && product.isValid()) {
-                products.putIfAbsent(product.url(), product);
-            }
-            return;
-        }
-
-        for (JsonNode child : node.values()) {
-            collect(child, products, depth + 1);
-        }
     }
 
     private boolean isProduct(JsonNode node) {
@@ -109,18 +76,18 @@ public class KabumListingExtractor implements ListingExtractor {
         }
 
         String code = node.get("code").asString();
-        String slug = text(node.get("friendlyName"));
+        String slug = JsonValues.text(node.get("friendlyName"));
 
         if (code == null || code.isBlank() || slug == null) {
             return null;
         }
 
-        String description = text(node.get("description"));
+        String description = JsonValues.text(node.get("description"));
 
         return new ListedProduct(
                 PRODUCT_URL.formatted(code.strip(), slug),
-                text(node.get("name")),
-                description != null ? description : text(node.get("tagDescription")),
+                JsonValues.text(node.get("name")),
+                description != null ? description : JsonValues.text(node.get("tagDescription")),
                 image(node),
                 price(node),
                 "BRL"
@@ -158,12 +125,10 @@ public class KabumListingExtractor implements ListingExtractor {
     private BigDecimal firstPositive(JsonNode... candidates) {
 
         for (JsonNode candidate : candidates) {
-            if (candidate != null && candidate.isNumber()) {
-                BigDecimal value = candidate.decimalValue();
+            Optional<BigDecimal> value = JsonValues.positiveNumber(candidate);
 
-                if (value.signum() > 0) {
-                    return value;
-                }
+            if (value.isPresent()) {
+                return value.get();
             }
         }
 
@@ -172,28 +137,17 @@ public class KabumListingExtractor implements ListingExtractor {
 
     private String image(JsonNode node) {
 
-        String image = text(node.get("image"));
+        String image = JsonValues.text(node.get("image"));
 
         if (image == null) {
-            image = text(node.get("thumbnail"));
+            image = JsonValues.text(node.get("thumbnail"));
         }
 
         if (image == null && node.has("images") && node.get("images").isArray()
                 && !node.get("images").isEmpty()) {
-            image = text(node.get("images").get(0));
+            image = JsonValues.text(node.get("images").get(0));
         }
 
         return image != null && image.startsWith("https://") ? image : null;
-    }
-
-    private String text(JsonNode node) {
-
-        if (node == null || node.isNull() || node.isContainer()) {
-            return null;
-        }
-
-        String value = node.asString().strip();
-
-        return value.isEmpty() ? null : value;
     }
 }
