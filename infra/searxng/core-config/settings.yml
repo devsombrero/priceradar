@@ -20,3 +20,16 @@ server:
 
 valkey:
   url: valkey://valkey:6379/0
+
+# Only duckduckgo and google cse were enabled; both rate-limit quickly
+# (CAPTCHA / "too many requests"). More engines keep results coming.
+# brave stays disabled: it returns broken links ("http:///go/v1/...").
+engines:
+  - name: google
+    disabled: false
+  - name: bing
+    disabled: false
+  - name: yahoo
+    disabled: false
+  - name: qwant
+    disabled: false
