@@ -1,0 +1,68 @@
+package com.github.devsombrero.priceradar.adapter.out.search;
+
+import com.github.devsombrero.priceradar.adapter.out.support.WebUrls;
+import com.github.devsombrero.priceradar.domain.dto.ProductSearchResult;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Ordering and de-duplication rules for offers coming from several sources.
+ */
+final class OfferMerger {
+
+    private OfferMerger() {
+    }
+
+    /**
+     * Takes one element from each group in turn ("a1 b1 c1 a2 b2 ..."),
+     * so a single large group does not fill the start of the list.
+     */
+    static <T> List<T> roundRobin(Collection<? extends List<T>> groups) {
+
+        List<Iterator<T>> iterators = groups.stream()
+                .map(List::iterator)
+                .toList();
+
+        List<T> interleaved = new ArrayList<>();
+        boolean added = true;
+
+        while (added) {
+            added = false;
+            for (Iterator<T> iterator : iterators) {
+                if (iterator.hasNext()) {
+                    interleaved.add(iterator.next());
+                    added = true;
+                }
+            }
+        }
+
+        return interleaved;
+    }
+
+    /**
+     * Concatenates the sources in order, keeping the first offer for each page
+     * (host without "www.", path without trailing slash), up to {@code max} offers.
+     */
+    @SafeVarargs
+    static List<ProductSearchResult> uniqueByPage(int max, List<ProductSearchResult>... sources) {
+
+        Map<String, ProductSearchResult> unique = new LinkedHashMap<>();
+
+        for (List<ProductSearchResult> source : sources) {
+            for (ProductSearchResult result : source) {
+                unique.putIfAbsent(WebUrls.canonicalKey(result.offer().getProductUrl()), result);
+
+                if (unique.size() >= max) {
+                    return List.copyOf(unique.values());
+                }
+            }
+        }
+
+        return List.copyOf(unique.values());
+    }
+}

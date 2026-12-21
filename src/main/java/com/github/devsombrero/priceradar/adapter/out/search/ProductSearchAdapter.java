@@ -16,14 +16,10 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
-import java.net.URI;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -89,7 +85,7 @@ public class ProductSearchAdapter implements SearchProviderOutputPort {
         List<ProductSearchResult> searxngOffers = searxng == null ? List.of() : searxng.offers();
         List<ProductSearchResult> listedOffers = interleaveByStore(listingsToScrape, listings);
 
-        List<ProductSearchResult> offers = deduplicate(searxngOffers, listedOffers);
+        List<ProductSearchResult> offers = OfferMerger.uniqueByPage(maxOffers, searxngOffers, listedOffers);
 
         LOGGER.info(
                 "Search '{}': SearXNG {} results / {} offers, {} of {} listing pages read, "
@@ -115,7 +111,7 @@ public class ProductSearchAdapter implements SearchProviderOutputPort {
             Map<String, List<ListedProduct>> listings
     ) {
 
-        Map<String, Deque<ProductSearchResult>> byStore = new LinkedHashMap<>();
+        Map<String, List<ProductSearchResult>> byStore = new LinkedHashMap<>();
 
         for (String listingUrl : listingUrls) {
             List<ListedProduct> products = listings.get(listingUrl);
@@ -125,60 +121,15 @@ public class ProductSearchAdapter implements SearchProviderOutputPort {
                 continue;
             }
 
-            Deque<ProductSearchResult> queue =
-                    byStore.computeIfAbsent(store.get().id(), id -> new ArrayDeque<>());
+            List<ProductSearchResult> storeOffers =
+                    byStore.computeIfAbsent(store.get().id(), id -> new ArrayList<>());
 
             for (ListedProduct product : products) {
                 listedProductMapper.toProductSearchResult(product, store.get())
-                        .ifPresent(queue::add);
+                        .ifPresent(storeOffers::add);
             }
         }
 
-        List<ProductSearchResult> interleaved = new ArrayList<>();
-        boolean added = true;
-
-        while (added) {
-            added = false;
-            for (Deque<ProductSearchResult> queue : byStore.values()) {
-                ProductSearchResult next = queue.poll();
-                if (next != null) {
-                    interleaved.add(next);
-                    added = true;
-                }
-            }
-        }
-
-        return interleaved;
-    }
-
-    private List<ProductSearchResult> deduplicate(
-            List<ProductSearchResult> first,
-            List<ProductSearchResult> second
-    ) {
-
-        Map<String, ProductSearchResult> unique = new LinkedHashMap<>();
-
-        for (List<ProductSearchResult> source : List.of(first, second)) {
-            for (ProductSearchResult result : source) {
-                unique.putIfAbsent(canonicalUrl(result.offer().getProductUrl()), result);
-
-                if (unique.size() >= maxOffers) {
-                    return List.copyOf(unique.values());
-                }
-            }
-        }
-
-        return List.copyOf(unique.values());
-    }
-
-    private static String canonicalUrl(String url) {
-        try {
-            URI uri = URI.create(url.strip());
-            String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase(Locale.ROOT);
-            String path = uri.getPath() == null ? "" : uri.getPath().replaceAll("/+$", "");
-            return host.replaceFirst("^www\\.", "") + path;
-        } catch (IllegalArgumentException exception) {
-            return url;
-        }
+        return OfferMerger.roundRobin(byStore.values());
     }
 }
