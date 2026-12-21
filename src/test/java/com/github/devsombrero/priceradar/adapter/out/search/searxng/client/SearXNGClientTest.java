@@ -8,6 +8,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
@@ -145,9 +146,20 @@ class SearXNGClientTest {
     }
 
     @Test
-    void shouldWrapClientErrorInSearchProviderException() {
+    void shouldReportRateLimitWhenSearXNGReturns429() {
         server.expect(requestTo(SEARCH_URL))
                 .andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS));
+
+        assertThatThrownBy(() -> client.search(QUERY))
+                .isInstanceOf(SearchProviderException.class)
+                .hasMessage("SearXNG rate limit exceeded (HTTP 429)")
+                .hasCauseInstanceOf(HttpClientErrorException.TooManyRequests.class);
+    }
+
+    @Test
+    void shouldWrapOtherClientErrorsInSearchProviderException() {
+        server.expect(requestTo(SEARCH_URL))
+                .andRespond(withStatus(HttpStatus.FORBIDDEN));
 
         assertThatThrownBy(() -> client.search(QUERY))
                 .isInstanceOf(SearchProviderException.class)
