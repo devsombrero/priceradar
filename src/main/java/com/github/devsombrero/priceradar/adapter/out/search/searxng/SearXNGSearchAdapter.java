@@ -7,6 +7,7 @@ import com.github.devsombrero.priceradar.adapter.out.scraping.model.ScrapedProdu
 import com.github.devsombrero.priceradar.adapter.out.search.searxng.client.SearXNGClient;
 import com.github.devsombrero.priceradar.adapter.out.search.searxng.mapper.SearXNGResultMapper;
 import com.github.devsombrero.priceradar.domain.dto.ProductSearchResult;
+import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -27,27 +28,15 @@ import java.util.Set;
  *         when SearXNG cannot run the search
  */
 @Component
+@RequiredArgsConstructor
 public class SearXNGSearchAdapter {
 
     private final SearXNGClient searXNGClient;
     private final SearXNGResultMapper resultMapper;
     private final ProductPageScraper productPageScraper;
     private final EcommerceStoreRegistry storeRegistry;
+    @Value("${priceradar.search.searxng.max-results:20}")
     private final int maxResults;
-
-    public SearXNGSearchAdapter(
-            SearXNGClient searXNGClient,
-            SearXNGResultMapper resultMapper,
-            ProductPageScraper productPageScraper,
-            EcommerceStoreRegistry storeRegistry,
-            @Value("${priceradar.search.searxng.max-results:20}") int maxResults
-    ) {
-        this.searXNGClient = searXNGClient;
-        this.resultMapper = resultMapper;
-        this.productPageScraper = productPageScraper;
-        this.storeRegistry = storeRegistry;
-        this.maxResults = maxResults;
-    }
 
     public SearXNGSearchResult search(String query) {
 

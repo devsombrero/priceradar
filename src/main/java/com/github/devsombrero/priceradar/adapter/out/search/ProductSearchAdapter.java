@@ -11,8 +11,8 @@ import com.github.devsombrero.priceradar.adapter.out.search.searxng.exception.Se
 import com.github.devsombrero.priceradar.application.port.out.SearchProviderOutputPort;
 import com.github.devsombrero.priceradar.domain.dto.ProductSearchResult;
 import com.github.devsombrero.priceradar.domain.exception.SearchUnavailableException;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -33,32 +33,18 @@ import java.util.Set;
  * store so a single store does not fill every slot.
  */
 @Component
+@Slf4j
+@RequiredArgsConstructor
 public class ProductSearchAdapter implements SearchProviderOutputPort {
-
-    private static final Logger LOGGER = LoggerFactory.getLogger(ProductSearchAdapter.class);
 
     private final SearXNGSearchAdapter searXNGSearchAdapter;
     private final ProductPageScraper productPageScraper;
     private final ListedProductMapper listedProductMapper;
     private final EcommerceStoreRegistry storeRegistry;
+    @Value("${priceradar.search.max-offers:100}")
     private final int maxOffers;
+    @Value("${priceradar.scraping.max-listing-pages:6}")
     private final int maxListingPages;
-
-    public ProductSearchAdapter(
-            SearXNGSearchAdapter searXNGSearchAdapter,
-            ProductPageScraper productPageScraper,
-            ListedProductMapper listedProductMapper,
-            EcommerceStoreRegistry storeRegistry,
-            @Value("${priceradar.search.max-offers:100}") int maxOffers,
-            @Value("${priceradar.scraping.max-listing-pages:6}") int maxListingPages
-    ) {
-        this.searXNGSearchAdapter = searXNGSearchAdapter;
-        this.productPageScraper = productPageScraper;
-        this.listedProductMapper = listedProductMapper;
-        this.storeRegistry = storeRegistry;
-        this.maxOffers = maxOffers;
-        this.maxListingPages = maxListingPages;
-    }
 
     @Override
     public List<ProductSearchResult> search(String query) {

@@ -7,6 +7,7 @@ import com.github.devsombrero.priceradar.adapter.out.search.factory.ProductSearc
 import com.github.devsombrero.priceradar.adapter.out.search.searxng.extractor.PriceExtractor;
 import com.github.devsombrero.priceradar.adapter.out.support.WebUrls;
 import com.github.devsombrero.priceradar.domain.dto.ProductSearchResult;
+import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -14,18 +15,12 @@ import java.util.Map;
 import java.util.Optional;
 
 @Component
+@RequiredArgsConstructor
 public class SearXNGResultMapper {
 
     private final PriceExtractor priceExtractor;
+    @Value("${priceradar.search.searxng.currency:BRL}")
     private final String currency;
-
-    public SearXNGResultMapper(
-            PriceExtractor priceExtractor,
-            @Value("${priceradar.search.searxng.currency:BRL}") String currency
-    ) {
-        this.priceExtractor = priceExtractor;
-        this.currency = currency;
-    }
 
     public Optional<String> extractUrl(Map<?, ?> result) {
 
