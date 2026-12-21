@@ -8,6 +8,7 @@ import com.github.devsombrero.priceradar.adapter.in.web.link.WebLinks;
 import com.github.devsombrero.priceradar.domain.dto.ProductSearchResult;
 import com.github.devsombrero.priceradar.domain.model.Offer;
 import com.github.devsombrero.priceradar.domain.model.Product;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -19,6 +20,7 @@ import java.util.List;
 import java.util.Locale;
 
 @Component
+@RequiredArgsConstructor
 public class ProductViewMapper {
 
     private static final Locale PT_BR = Locale.forLanguageTag("pt-BR");
@@ -27,10 +29,6 @@ public class ProductViewMapper {
             DateTimeFormatter.ofPattern("dd/MM/yyyy 'às' HH:mm", PT_BR);
 
     private final DescriptionFormatter descriptionFormatter;
-
-    public ProductViewMapper(DescriptionFormatter descriptionFormatter) {
-        this.descriptionFormatter = descriptionFormatter;
-    }
 
     public ProductSearchView toSearchView(ProductSearchResult result, String query) {
         return toSearchView(result, query, 1);

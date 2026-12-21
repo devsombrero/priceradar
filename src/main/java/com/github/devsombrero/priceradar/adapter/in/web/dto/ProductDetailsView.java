@@ -1,9 +1,12 @@
 package com.github.devsombrero.priceradar.adapter.in.web.dto;
 
+import lombok.Getter;
+
 import java.io.Serial;
 import java.io.Serializable;
 import java.util.List;
 
+@Getter
 public class ProductDetailsView implements Serializable {
 
     @Serial
@@ -39,41 +42,5 @@ public class ProductDetailsView implements Serializable {
                 : List.copyOf(descriptionParagraphs);
         this.imageAvailable = imageUrl != null && !imageUrl.isBlank();
         this.descriptionAvailable = !this.descriptionParagraphs.isEmpty();
-    }
-
-    public String getName() {
-        return name;
-    }
-
-    public String getImageUrl() {
-        return imageUrl;
-    }
-
-    public String getStoreName() {
-        return storeName;
-    }
-
-    public String getProductUrl() {
-        return productUrl;
-    }
-
-    public String getFormattedPrice() {
-        return formattedPrice;
-    }
-
-    public String getLastCheckedAt() {
-        return lastCheckedAt;
-    }
-
-    public List<DescriptionParagraphView> getDescriptionParagraphs() {
-        return descriptionParagraphs;
-    }
-
-    public boolean isImageAvailable() {
-        return imageAvailable;
-    }
-
-    public boolean isDescriptionAvailable() {
-        return descriptionAvailable;
     }
 }

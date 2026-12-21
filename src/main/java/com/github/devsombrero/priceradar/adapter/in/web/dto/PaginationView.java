@@ -1,9 +1,12 @@
 package com.github.devsombrero.priceradar.adapter.in.web.dto;
 
+import lombok.Getter;
+
 import java.io.Serial;
 import java.io.Serializable;
 import java.util.List;
 
+@Getter
 public class PaginationView implements Serializable {
 
     @Serial
@@ -36,38 +39,6 @@ public class PaginationView implements Serializable {
         this.previousUrl = previousUrl;
         this.nextUrl = nextUrl;
         this.links = links == null ? List.of() : List.copyOf(links);
-    }
-
-    public int getPage() {
-        return page;
-    }
-
-    public int getTotalPages() {
-        return totalPages;
-    }
-
-    public int getFirstItem() {
-        return firstItem;
-    }
-
-    public int getLastItem() {
-        return lastItem;
-    }
-
-    public int getTotalItems() {
-        return totalItems;
-    }
-
-    public String getPreviousUrl() {
-        return previousUrl;
-    }
-
-    public String getNextUrl() {
-        return nextUrl;
-    }
-
-    public List<PageLinkView> getLinks() {
-        return links;
     }
 
     public boolean isMultiplePages() {
