@@ -2,6 +2,7 @@ package com.github.devsombrero.priceradar.adapter.in.web.controller;
 
 import com.github.devsombrero.priceradar.adapter.in.web.dto.ProductSearchView;
 import com.github.devsombrero.priceradar.adapter.in.web.exception.ProductSearchUnavailableException;
+import com.github.devsombrero.priceradar.adapter.in.web.mapper.PaginationMapper;
 import com.github.devsombrero.priceradar.adapter.in.web.mapper.ProductViewMapper;
 import com.github.devsombrero.priceradar.application.port.in.GetProductDetailsInputPort;
 import com.github.devsombrero.priceradar.application.port.in.SearchProductsInputPort;
@@ -31,17 +32,20 @@ public class ProductController {
     private final SearchProductsInputPort searchProductsInputPort;
     private final GetProductDetailsInputPort getProductDetailsInputPort;
     private final ProductViewMapper productViewMapper;
+    private final PaginationMapper paginationMapper;
     private final int pageSize;
 
     public ProductController(
             SearchProductsInputPort searchProductsInputPort,
             GetProductDetailsInputPort getProductDetailsInputPort,
             ProductViewMapper productViewMapper,
+            PaginationMapper paginationMapper,
             @Value("${priceradar.search.page-size:20}") int pageSize
     ) {
         this.searchProductsInputPort = searchProductsInputPort;
         this.getProductDetailsInputPort = getProductDetailsInputPort;
         this.productViewMapper = productViewMapper;
+        this.paginationMapper = paginationMapper;
         this.pageSize = Math.max(1, pageSize);
     }
 
@@ -87,7 +91,7 @@ public class ProductController {
             model.addAttribute("results", products);
             model.addAttribute("hasResults", !products.isEmpty());
             model.addAttribute("resultCount", resultPage.totalItems());
-            model.addAttribute("pagination", productViewMapper.toPaginationView(resultPage, query));
+            model.addAttribute("pagination", paginationMapper.toPaginationView(resultPage, query));
 
         } catch (InvalidSearchQueryException exception) {
 

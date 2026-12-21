@@ -1,6 +1,7 @@
 package com.github.devsombrero.priceradar.adapter.in.web.controller;
 
 import com.github.devsombrero.priceradar.adapter.in.web.formatter.DescriptionFormatter;
+import com.github.devsombrero.priceradar.adapter.in.web.mapper.PaginationMapper;
 import com.github.devsombrero.priceradar.adapter.in.web.mapper.ProductViewMapper;
 import com.github.devsombrero.priceradar.application.port.in.GetProductDetailsInputPort;
 import com.github.devsombrero.priceradar.application.port.in.SearchProductsInputPort;
@@ -36,7 +37,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 @WebMvcTest(ProductController.class)
-@Import({ProductViewMapper.class, DescriptionFormatter.class})
+@Import({ProductViewMapper.class, PaginationMapper.class, DescriptionFormatter.class})
 class ProductControllerTest {
 
     @Autowired
