@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>PriceRadar | Pesquisa de produtos</title>
+
+    <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+
+{{> fragments/header}}
+
+<main class="container">
+
+    <section class="hero">
+        <span class="eyebrow">DISCOVER YOUR NEXT DEAL</span>
+
+        <h1>
+            Encontre produtos.
+            <span>Compare oportunidades.</span>
+        </h1>
+
+        <p class="hero-description">
+            Pesquise produtos em diferentes lojas e descubra
+            ofertas que podem valer a pena.
+        </p>
+
+        <form action="/search" method="get" class="search-form" role="search">
+
+            <div class="search-input-wrapper">
+                <label for="q" class="visually-hidden">Produto</label>
+
+                <input
+                        type="search"
+                        name="q"
+                        id="q"
+                        placeholder="Ex: Monitor gamer 144hz"
+                        value="{{query}}"
+                        maxlength="160"
+                        autocomplete="off"
+                        required
+                >
+
+                <button type="submit" class="btn btn-primary">
+                    Pesquisar
+                </button>
+            </div>
+
+        </form>
+
+        <span class="search-hint">
+            Pesquise livremente, sem precisar criar uma conta.
+        </span>
+    </section>
+
+    {{#errorMessage}}
+        <div class="alert alert-error" role="alert">
+            {{errorMessage}}
+        </div>
+    {{/errorMessage}}
+
+    {{#searched}}
+
+        <section class="results-section">
+
+            {{#hasResults}}
+
+                <div class="section-heading">
+                    <div>
+                        <span class="eyebrow">SEARCH RESULTS</span>
+                        <h2>Resultados para “{{query}}”</h2>
+                    </div>
+
+                    <span class="result-count">
+                        {{#pagination}}{{firstItem}}–{{lastItem}} de {{/pagination}}{{resultCount}} resultados
+                    </span>
+                </div>
+
+                <div class="products-grid">
+
+                    {{#results}}
+
+                        <article class="product-card">
+
+                            <a href="{{detailsUrl}}" class="product-image" tabindex="-1" aria-hidden="true">
+
+                                {{#imageAvailable}}
+                                    <img
+                                            src="{{imageUrl}}"
+                                            alt=""
+                                            loading="lazy"
+                                            referrerpolicy="no-referrer"
+                                    >
+                                {{/imageAvailable}}
+
+                                {{^imageAvailable}}
+                                    <span class="image-placeholder">
+                                        Imagem indisponível
+                                    </span>
+                                {{/imageAvailable}}
+
+                            </a>
+
+                            <div class="product-content">
+
+                                <span class="store-chip">
+                                    {{storeName}}
+                                </span>
+
+                                <h3 class="product-name">
+                                    <a href="{{detailsUrl}}">{{name}}</a>
+                                </h3>
+
+                                {{#descriptionAvailable}}
+                                    <p class="product-description">
+                                        {{shortDescription}}
+                                    </p>
+                                {{/descriptionAvailable}}
+
+                                <div class="product-footer">
+
+                                    <div class="price-wrapper">
+                                        <span class="price-label">
+                                            Preço encontrado
+                                        </span>
+
+                                        <strong class="product-price">
+                                            {{formattedPrice}}
+                                        </strong>
+                                    </div>
+
+                                    <div class="card-actions">
+                                        <a href="{{detailsUrl}}" class="btn btn-ghost btn-sm">
+                                            Detalhes
+                                        </a>
+
+                                        <a
+                                                href="{{productUrl}}"
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                class="btn btn-primary btn-sm"
+                                        >
+                                            Ver oferta
+                                        </a>
+                                    </div>
+
+                                </div>
+
+                            </div>
+
+                        </article>
+
+                    {{/results}}
+
+                </div>
+
+                {{#pagination}}
+                    {{#multiplePages}}
+                        <nav class="pagination" aria-label="Paginação dos resultados">
+
+                            {{#hasPrevious}}
+                                <a href="{{previousUrl}}" class="page-link page-nav" rel="prev">
+                                    <span aria-hidden="true">←</span> Anterior
+                                </a>
+                            {{/hasPrevious}}
+                            {{^hasPrevious}}
+                                <span class="page-link page-nav is-disabled" aria-disabled="true">
+                                    <span aria-hidden="true">←</span> Anterior
+                                </span>
+                            {{/hasPrevious}}
+
+                            <div class="page-numbers">
+                                {{#links}}
+                                    {{#gap}}
+                                        <span class="page-gap" aria-hidden="true">…</span>
+                                    {{/gap}}
+                                    {{^gap}}
+                                        {{#current}}
+                                            <span class="page-link is-current" aria-current="page">{{number}}</span>
+                                        {{/current}}
+                                        {{^current}}
+                                            <a href="{{url}}" class="page-link" aria-label="Página {{number}}">{{number}}</a>
+                                        {{/current}}
+                                    {{/gap}}
+                                {{/links}}
+                            </div>
+
+                            {{#hasNext}}
+                                <a href="{{nextUrl}}" class="page-link page-nav" rel="next">
+                                    Próxima <span aria-hidden="true">→</span>
+                                </a>
+                            {{/hasNext}}
+                            {{^hasNext}}
+                                <span class="page-link page-nav is-disabled" aria-disabled="true">
+                                    Próxima <span aria-hidden="true">→</span>
+                                </span>
+                            {{/hasNext}}
+
+                        </nav>
+                    {{/multiplePages}}
+                {{/pagination}}
+
+            {{/hasResults}}
+
+            {{^hasResults}}
+
+                {{^errorMessage}}
+
+                    <div class="empty-state">
+                        <h2>Nenhuma oferta encontrada</h2>
+
+                        <p>
+                            Não encontramos resultados com preços
+                            identificáveis para essa pesquisa.
+                            Experimente utilizar outros termos.
+                        </p>
+                    </div>
+
+                {{/errorMessage}}
+
+            {{/hasResults}}
+
+        </section>
+
+    {{/searched}}
+
+    {{^searched}}
+
+        <section class="initial-state">
+            <h2>Comece sua descoberta</h2>
+
+            <p>
+                Digite um produto acima para encontrar resultados
+                disponíveis em mecanismos de pesquisa.
+            </p>
+        </section>
+
+    {{/searched}}
+
+</main>
+
+{{> fragments/footer}}
+
+</body>
+</html>

@@ -5,3 +5,47 @@ spring:
     url: ${POSTGRES_URL:jdbc:postgresql://127.0.0.1:5432/dvps_priceradar}
     username: ${POSTGRES_USERNAME:postgres}
     password: ${POSTGRES_PASSWORD:postgres}
+  jpa:
+    open-in-view: false
+    hibernate:
+      # the schema is owned by Flyway; Hibernate only checks the mapping
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          batch_size: 50
+
+priceradar:
+  search:
+    searxng:
+      base-url: ${SEARXNG_BASE_URL:http://localhost:8080}
+      language: pt-BR
+      # product pages scraped per search
+      max-results: 40
+      # besides the combined "site:" query, one query per store without its own search page
+      per-store-queries: true
+    # offers collected per query (cached and served page by page)
+    max-offers: 100
+    # maximum share of the offers a single store may take
+    max-store-share: 0.5
+    page-size: 20
+  ecommerce:
+    # empty = all stores; ids: mercadolivre, kabum, magalu, amazon, terabyte, pichau,
+    # casasbahia, ponto, americanas, carrefour, fastshop, waz, ibyte
+    enabled-stores: ${PRICERADAR_ECOMMERCE_STORES:}
+    site-filter-enabled: true
+    # stores that block scraping (mercadolivre, magalu, terabyte, pichau) have no
+    # price source; true puts them back in the search filter
+    search-blocked-stores: false
+  scraping:
+    enabled: ${PRICERADAR_SCRAPING_ENABLED:true}
+    user-agent: "Mozilla/5.0 (compatible; PriceRadarBot/1.0)"
+    timeout-millis: 5000
+    total-timeout-millis: 10000
+    max-concurrency: 8
+    max-body-size-bytes: 3145728
+    max-redirects: 3
+    max-listing-pages: 6
+
+server:
+  port: 8000
