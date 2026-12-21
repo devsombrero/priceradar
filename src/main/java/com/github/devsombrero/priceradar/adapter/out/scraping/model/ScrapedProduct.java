@@ -14,6 +14,9 @@ public record ScrapedProduct(
         String currency
 ) {
 
+    /** No data found. */
+    public static final ScrapedProduct EMPTY = new ScrapedProduct(null, null, null, null, null);
+
     public boolean hasValidPrice() {
         return price != null && price.signum() > 0;
     }
