@@ -1,5 +1,7 @@
 package com.github.devsombrero.priceradar.adapter.in.web.link;
 
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import java.util.UUID;
@@ -8,10 +10,8 @@ import java.util.UUID;
  * Builds the app's internal links, keeping the search query and page so
  * the user can return to the same results.
  */
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class WebLinks {
-
-    private WebLinks() {
-    }
 
     /**
      * "/search?q=...&page=N" (page omitted when 1), or "/" without a query.

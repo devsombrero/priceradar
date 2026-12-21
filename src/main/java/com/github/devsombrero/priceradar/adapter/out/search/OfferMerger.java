@@ -2,6 +2,8 @@ package com.github.devsombrero.priceradar.adapter.out.search;
 
 import com.github.devsombrero.priceradar.adapter.out.support.WebUrls;
 import com.github.devsombrero.priceradar.domain.dto.ProductSearchResult;
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -13,10 +15,8 @@ import java.util.Map;
 /**
  * Ordering and de-duplication rules for offers coming from several sources.
  */
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 final class OfferMerger {
-
-    private OfferMerger() {
-    }
 
     /**
      * Takes one element from each group in turn ("a1 b1 c1 a2 b2 ..."),

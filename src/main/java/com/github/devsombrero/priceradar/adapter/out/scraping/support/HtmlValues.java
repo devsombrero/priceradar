@@ -1,6 +1,8 @@
 package com.github.devsombrero.priceradar.adapter.out.scraping.support;
 
 import com.github.devsombrero.priceradar.adapter.out.support.WebUrls;
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 import org.jsoup.select.Elements;
@@ -12,10 +14,8 @@ import java.util.Locale;
 /**
  * Null-safe helpers for values read from HTML pages.
  */
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class HtmlValues {
-
-    private HtmlValues() {
-    }
 
     /**
      * Trimmed value, or null when null or blank.

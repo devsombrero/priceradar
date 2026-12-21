@@ -1,5 +1,7 @@
 package com.github.devsombrero.priceradar.adapter.out.scraping.support;
 
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
 import org.jsoup.parser.Parser;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
@@ -14,12 +16,10 @@ import java.util.function.Predicate;
 /**
  * Null-safe helpers for JSON embedded in pages (JSON-LD, __NEXT_DATA__).
  */
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class JsonValues {
 
     private static final JsonMapper JSON_MAPPER = JsonMapper.shared();
-
-    private JsonValues() {
-    }
 
     public static Optional<JsonNode> parse(String json) {
         try {

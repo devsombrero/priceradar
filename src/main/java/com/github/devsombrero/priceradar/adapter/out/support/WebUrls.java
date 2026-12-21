@@ -1,5 +1,8 @@
 package com.github.devsombrero.priceradar.adapter.out.support;
 
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
+
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.Locale;
@@ -9,10 +12,8 @@ import java.util.Optional;
  * URL helpers shared by the outbound adapters. Every method is null-safe
  * and treats malformed URLs as absent instead of throwing.
  */
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class WebUrls {
-
-    private WebUrls() {
-    }
 
     /**
      * Parses a URL, ignoring surrounding whitespace.

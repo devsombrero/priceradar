@@ -1,6 +1,8 @@
 package com.github.devsombrero.priceradar.adapter.out.scraping.parser;
 
 import com.github.devsombrero.priceradar.adapter.out.scraping.model.ScrapedProduct;
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -11,10 +13,8 @@ import java.util.List;
  * together from the first source with a valid price, and the currency
  * falls back to the first source that has one.
  */
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 final class ScrapedProductMerger {
-
-    private ScrapedProductMerger() {
-    }
 
     static ScrapedProduct merge(List<ScrapedProduct> sources) {
 
