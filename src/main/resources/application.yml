@@ -1,0 +1,7 @@
+spring:
+  application:
+    name: priceradar
+  datasource:
+    url: ${POSTGRES_URL:jdbc:postgresql://127.0.0.1:5432/dvps_priceradar}
+    username: ${POSTGRES_USERNAME:postgres}
+    password: ${POSTGRES_PASSWORD:postgres}
