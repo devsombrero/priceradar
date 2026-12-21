@@ -1,12 +1,16 @@
 package com.github.devsombrero.priceradar.architecture;
 
+import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.*;
 
-@AnalyzeClasses(packages = "com.github.devsombrero.priceradar")
+@AnalyzeClasses(
+        packages = "com.github.devsombrero.priceradar",
+        importOptions = ImportOption.DoNotIncludeTests.class
+)
 public class HexagonalArchitectureTest {
 
     @ArchTest

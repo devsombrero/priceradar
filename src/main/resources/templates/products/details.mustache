@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>{{#found}}{{product.name}} | {{/found}}PriceRadar</title>
+
+    <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+
+{{> fragments/header}}
+
+<main class="container details-page">
+
+    <nav class="breadcrumb" aria-label="Navegação">
+        <a href="{{backUrl}}" class="back-link">
+            <span aria-hidden="true">←</span>
+            {{#hasQuery}}Voltar para “{{query}}”{{/hasQuery}}
+            {{^hasQuery}}Voltar para a pesquisa{{/hasQuery}}
+        </a>
+    </nav>
+
+    {{#found}}
+        {{#product}}
+
+            <section class="details-layout">
+
+                <div class="details-image">
+                    {{#imageAvailable}}
+                        <img
+                                src="{{imageUrl}}"
+                                alt="{{name}}"
+                                referrerpolicy="no-referrer"
+                        >
+                    {{/imageAvailable}}
+
+                    {{^imageAvailable}}
+                        <span class="image-placeholder">
+                            Imagem indisponível
+                        </span>
+                    {{/imageAvailable}}
+                </div>
+
+                <div class="details-summary">
+
+                    <span class="store-chip">{{storeName}}</span>
+
+                    <h1 class="details-title">{{name}}</h1>
+
+                    <div class="price-panel">
+                        <span class="price-label">Preço encontrado</span>
+
+                        <strong class="details-price">{{formattedPrice}}</strong>
+
+                        {{#lastCheckedAt}}
+                            <span class="price-meta">
+                                Verificado em {{lastCheckedAt}}
+                            </span>
+                        {{/lastCheckedAt}}
+                    </div>
+
+                    <a
+                            href="{{productUrl}}"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="btn btn-primary btn-lg btn-block"
+                    >
+                        Ver oferta em {{storeName}}
+                        <span aria-hidden="true">↗</span>
+                    </a>
+
+                    <p class="details-disclaimer">
+                        O preço e a disponibilidade podem mudar na loja.
+                        Confira as condições antes de comprar.
+                    </p>
+
+                </div>
+
+            </section>
+
+            <section class="description-section">
+
+                <h2>Descrição do produto</h2>
+
+                {{#descriptionAvailable}}
+                    <div class="description-body">
+                        {{#descriptionParagraphs}}
+                            {{#bullet}}
+                                <p class="description-item">{{text}}</p>
+                            {{/bullet}}
+                            {{^bullet}}
+                                <p>{{text}}</p>
+                            {{/bullet}}
+                        {{/descriptionParagraphs}}
+                    </div>
+                {{/descriptionAvailable}}
+
+                {{^descriptionAvailable}}
+                    <p class="description-empty">
+                        A loja não informou uma descrição para este produto.
+                    </p>
+                {{/descriptionAvailable}}
+
+            </section>
+
+        {{/product}}
+    {{/found}}
+
+    {{^found}}
+
+        <section class="empty-state">
+            <h2>Produto não disponível</h2>
+
+            <p>
+                Este resultado expirou ou não existe mais.
+                Faça a pesquisa novamente para ver as ofertas atualizadas.
+            </p>
+
+            <a href="{{backUrl}}" class="btn btn-primary empty-action">
+                Pesquisar novamente
+            </a>
+        </section>
+
+    {{/found}}
+
+</main>
+
+{{> fragments/footer}}
+
+</body>
+</html>

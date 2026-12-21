@@ -1,0 +1,14 @@
+package com.github.devsombrero.priceradar.adapter.in.web.exception;
+
+public class ProductSearchUnavailableException extends RuntimeException {
+    public ProductSearchUnavailableException(String message) {
+        super(message);
+    }
+
+    public ProductSearchUnavailableException(
+            String message,
+            Throwable cause
+    ) {
+        super(message, cause);
+    }
+}
