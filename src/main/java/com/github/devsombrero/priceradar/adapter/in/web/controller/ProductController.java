@@ -5,10 +5,12 @@ import com.github.devsombrero.priceradar.adapter.in.web.exception.ProductSearchU
 import com.github.devsombrero.priceradar.adapter.in.web.mapper.ProductViewMapper;
 import com.github.devsombrero.priceradar.application.port.in.GetProductDetailsInputPort;
 import com.github.devsombrero.priceradar.application.port.in.SearchProductsInputPort;
+import com.github.devsombrero.priceradar.domain.dto.ProductSearchPage;
 import com.github.devsombrero.priceradar.domain.dto.ProductSearchResult;
 import com.github.devsombrero.priceradar.domain.exception.EntityNotFoundException;
 import com.github.devsombrero.priceradar.domain.exception.InvalidSearchQueryException;
-import lombok.RequiredArgsConstructor;
+import com.github.devsombrero.priceradar.domain.exception.SearchUnavailableException;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -21,7 +23,6 @@ import java.util.List;
 import java.util.UUID;
 
 @Controller
-@RequiredArgsConstructor
 public class ProductController {
 
     private static final String SEARCH_VIEW = "products/search";
@@ -30,6 +31,19 @@ public class ProductController {
     private final SearchProductsInputPort searchProductsInputPort;
     private final GetProductDetailsInputPort getProductDetailsInputPort;
     private final ProductViewMapper productViewMapper;
+    private final int pageSize;
+
+    public ProductController(
+            SearchProductsInputPort searchProductsInputPort,
+            GetProductDetailsInputPort getProductDetailsInputPort,
+            ProductViewMapper productViewMapper,
+            @Value("${priceradar.search.page-size:20}") int pageSize
+    ) {
+        this.searchProductsInputPort = searchProductsInputPort;
+        this.getProductDetailsInputPort = getProductDetailsInputPort;
+        this.productViewMapper = productViewMapper;
+        this.pageSize = Math.max(1, pageSize);
+    }
 
     @GetMapping("/")
     public String index(Model model) {
@@ -44,6 +58,7 @@ public class ProductController {
     @GetMapping("/search")
     public String search(
             @RequestParam(name = "q", required = false) String query,
+            @RequestParam(name = "page", required = false, defaultValue = "1") String page,
             Model model
     ) {
 
@@ -62,16 +77,17 @@ public class ProductController {
         }
 
         try {
-            List<ProductSearchResult> searchResults =
-                    searchProductsInputPort.execute(query);
+            ProductSearchPage resultPage =
+                    searchProductsInputPort.execute(query, parsePage(page), pageSize);
 
-            List<ProductSearchView> products = searchResults.stream()
-                    .map(result -> productViewMapper.toSearchView(result, query))
+            List<ProductSearchView> products = resultPage.items().stream()
+                    .map(result -> productViewMapper.toSearchView(result, query, resultPage.page()))
                     .toList();
 
             model.addAttribute("results", products);
             model.addAttribute("hasResults", !products.isEmpty());
-            model.addAttribute("resultCount", products.size());
+            model.addAttribute("resultCount", resultPage.totalItems());
+            model.addAttribute("pagination", productViewMapper.toPaginationView(resultPage, query));
 
         } catch (InvalidSearchQueryException exception) {
 
@@ -86,6 +102,16 @@ public class ProductController {
             );
 
             model.addAttribute("hasResults", false);
+
+        } catch (SearchUnavailableException exception) {
+
+            model.addAttribute(
+                    "errorMessage",
+                    "A busca está temporariamente indisponível. "
+                            + "Tente novamente em alguns minutos."
+            );
+
+            model.addAttribute("hasResults", false);
         }
 
         return SEARCH_VIEW;
@@ -94,12 +120,13 @@ public class ProductController {
     @GetMapping("/products/{id}")
     public ModelAndView details(
             @PathVariable("id") String id,
-            @RequestParam(name = "q", required = false) String query
+            @RequestParam(name = "q", required = false) String query,
+            @RequestParam(name = "page", required = false, defaultValue = "1") String page
     ) {
 
         ModelAndView modelAndView = new ModelAndView(DETAILS_VIEW);
         modelAndView.addObject("query", query == null ? "" : query);
-        modelAndView.addObject("backUrl", productViewMapper.searchUrl(query));
+        modelAndView.addObject("backUrl", productViewMapper.searchUrl(query, parsePage(page)));
         modelAndView.addObject("hasQuery", query != null && !query.isBlank());
 
         try {
@@ -116,5 +143,13 @@ public class ProductController {
         }
 
         return modelAndView;
+    }
+
+    private static int parsePage(String page) {
+        try {
+            return Math.max(1, Integer.parseInt(page.strip()));
+        } catch (NumberFormatException | NullPointerException exception) {
+            return 1;
+        }
     }
 }

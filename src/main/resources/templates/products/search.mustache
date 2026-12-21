@@ -74,7 +74,7 @@
                     </div>
 
                     <span class="result-count">
-                        {{resultCount}} resultados
+                        {{#pagination}}{{firstItem}}–{{lastItem}} de {{/pagination}}{{resultCount}} resultados
                     </span>
                 </div>
 
@@ -155,6 +155,52 @@
                     {{/results}}
 
                 </div>
+
+                {{#pagination}}
+                    {{#multiplePages}}
+                        <nav class="pagination" aria-label="Paginação dos resultados">
+
+                            {{#hasPrevious}}
+                                <a href="{{previousUrl}}" class="page-link page-nav" rel="prev">
+                                    <span aria-hidden="true">←</span> Anterior
+                                </a>
+                            {{/hasPrevious}}
+                            {{^hasPrevious}}
+                                <span class="page-link page-nav is-disabled" aria-disabled="true">
+                                    <span aria-hidden="true">←</span> Anterior
+                                </span>
+                            {{/hasPrevious}}
+
+                            <div class="page-numbers">
+                                {{#links}}
+                                    {{#gap}}
+                                        <span class="page-gap" aria-hidden="true">…</span>
+                                    {{/gap}}
+                                    {{^gap}}
+                                        {{#current}}
+                                            <span class="page-link is-current" aria-current="page">{{number}}</span>
+                                        {{/current}}
+                                        {{^current}}
+                                            <a href="{{url}}" class="page-link" aria-label="Página {{number}}">{{number}}</a>
+                                        {{/current}}
+                                    {{/gap}}
+                                {{/links}}
+                            </div>
+
+                            {{#hasNext}}
+                                <a href="{{nextUrl}}" class="page-link page-nav" rel="next">
+                                    Próxima <span aria-hidden="true">→</span>
+                                </a>
+                            {{/hasNext}}
+                            {{^hasNext}}
+                                <span class="page-link page-nav is-disabled" aria-disabled="true">
+                                    Próxima <span aria-hidden="true">→</span>
+                                </span>
+                            {{/hasNext}}
+
+                        </nav>
+                    {{/multiplePages}}
+                {{/pagination}}
 
             {{/hasResults}}
 

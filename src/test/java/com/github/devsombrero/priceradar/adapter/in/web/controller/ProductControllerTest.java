@@ -4,8 +4,10 @@ import com.github.devsombrero.priceradar.adapter.in.web.formatter.DescriptionFor
 import com.github.devsombrero.priceradar.adapter.in.web.mapper.ProductViewMapper;
 import com.github.devsombrero.priceradar.application.port.in.GetProductDetailsInputPort;
 import com.github.devsombrero.priceradar.application.port.in.SearchProductsInputPort;
+import com.github.devsombrero.priceradar.domain.dto.ProductSearchPage;
 import com.github.devsombrero.priceradar.domain.dto.ProductSearchResult;
 import com.github.devsombrero.priceradar.domain.exception.EntityNotFoundException;
+import com.github.devsombrero.priceradar.domain.exception.SearchUnavailableException;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -13,14 +15,18 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.IntStream;
 
 import static com.github.devsombrero.priceradar.mock.ProductMockData.searchResult;
 import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -59,7 +65,8 @@ class ProductControllerTest {
         ProductSearchResult result = searchResult("loja.com", "https://loja.com/p");
         result.product().setDescription("<p>" + "Descricao muito longa ".repeat(20) + "</p>");
         UUID id = result.product().getId();
-        when(searchProductsInputPort.execute("tv")).thenReturn(List.of(result));
+        when(searchProductsInputPort.execute(eq("tv"), anyInt(), anyInt()))
+                .thenReturn(ProductSearchPage.of(List.of(result), 1, 20));
 
         mockMvc.perform(get("/search").param("q", "tv"))
                 .andExpect(status().isOk())
@@ -145,5 +152,50 @@ class ProductControllerTest {
                 .andExpect(content().string(containsString("Produto não disponível")));
 
         verify(getProductDetailsInputPort, org.mockito.Mockito.never()).execute(any());
+    }
+
+    @Test
+    void shouldShowUnavailableMessageWhenSearchEnginesFail() throws Exception {
+        when(searchProductsInputPort.execute(eq("tv"), anyInt(), anyInt()))
+                .thenThrow(new SearchUnavailableException("engines unavailable"));
+
+        mockMvc.perform(get("/search").param("q", "tv"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(allOf(
+                        containsString("A busca está temporariamente indisponível."),
+                        not(containsString("Nenhuma oferta encontrada"))
+                )));
+    }
+
+    @Test
+    void shouldRenderRequestedPageWithPagination() throws Exception {
+        List<ProductSearchResult> all = new ArrayList<>();
+        IntStream.range(0, 45).forEach(i ->
+                all.add(searchResult("loja.com", "https://loja.com/p/" + i)));
+        when(searchProductsInputPort.execute("tv", 2, 20))
+                .thenReturn(ProductSearchPage.of(all, 2, 20));
+
+        mockMvc.perform(get("/search").param("q", "tv").param("page", "2"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(allOf(
+                        containsString("21–40 de 45 resultados"),
+                        containsString("href=\"https://loja.com/p/20\""),
+                        not(containsString("href=\"https://loja.com/p/19\"")),
+                        containsString("aria-current=\"page\">2</span>"),
+                        containsString("href=\"/search?q&#x3D;tv\" class=\"page-link page-nav\" rel=\"prev\""),
+                        containsString("href=\"/search?q&#x3D;tv&amp;page&#x3D;3\" class=\"page-link page-nav\" rel=\"next\""),
+                        containsString("?q&#x3D;tv&amp;page&#x3D;2\"")
+                )));
+    }
+
+    @Test
+    void shouldFallBackToFirstPageForInvalidPageParam() throws Exception {
+        when(searchProductsInputPort.execute(eq("tv"), anyInt(), anyInt()))
+                .thenReturn(ProductSearchPage.of(List.of(), 1, 20));
+
+        mockMvc.perform(get("/search").param("q", "tv").param("page", "abc"))
+                .andExpect(status().isOk());
+
+        verify(searchProductsInputPort).execute("tv", 1, 20);
     }
 }
