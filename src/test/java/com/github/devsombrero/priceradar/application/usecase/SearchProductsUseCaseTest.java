@@ -2,6 +2,7 @@ package com.github.devsombrero.priceradar.application.usecase;
 
 import com.github.devsombrero.priceradar.application.port.out.SearchProviderOutputPort;
 import com.github.devsombrero.priceradar.application.port.out.SearchResultCacheOutputPort;
+import com.github.devsombrero.priceradar.domain.dto.ProductSearchPage;
 import com.github.devsombrero.priceradar.domain.dto.ProductSearchResult;
 import com.github.devsombrero.priceradar.domain.exception.InvalidSearchQueryException;
 import org.junit.jupiter.api.BeforeEach;
@@ -19,6 +20,7 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
@@ -239,5 +241,46 @@ class SearchProductsUseCaseTest {
             Consumer<ProductSearchResult> mutation
     ) {
         return Arguments.of(description, mutation);
+    }
+
+    @Test
+    void shouldSearchOnceAndServeNextPagesFromCache() {
+        List<ProductSearchResult> provided = searchResults("Store", "https://s.com/", 0, 30);
+        givenProviderReturns(provided);
+        when(searchResultCacheOutputPort.findQueryResults("tv")).thenReturn(Optional.empty());
+
+        ProductSearchPage firstPage = useCase.execute("  tv ", 1, 20);
+
+        assertThat(firstPage.items()).containsExactlyElementsOf(provided.subList(0, 20));
+        verify(searchResultCacheOutputPort).saveQueryResults("tv", provided.subList(0, 20));
+    }
+
+    @Test
+    void shouldServePageFromCacheWithoutSearching() {
+        List<ProductSearchResult> cached = searchResults("Store", "https://s.com/", 0, 45);
+        when(searchResultCacheOutputPort.findQueryResults("tv")).thenReturn(Optional.of(cached));
+
+        ProductSearchPage page = useCase.execute("tv", 3, 20);
+
+        assertThat(page.items()).containsExactlyElementsOf(cached.subList(40, 45));
+        assertThat(page.totalItems()).isEqualTo(45);
+        verify(searchProviderOutputPort, never()).search(anyString());
+    }
+
+    @Test
+    void shouldCollectUpToConfiguredMaximum() {
+        useCase = new SearchProductsUseCase(searchProviderOutputPort, searchResultCacheOutputPort, 100);
+        givenProviderReturns(searchResults("Store", "https://s.com/", 0, 150));
+
+        assertThat(useCase.execute(QUERY)).hasSize(100);
+    }
+
+    @Test
+    void shouldNotCacheEmptyQueryResults() {
+        givenProviderReturns(List.of());
+        when(searchResultCacheOutputPort.findQueryResults("tv")).thenReturn(Optional.empty());
+
+        assertThat(useCase.execute(QUERY, 1, 20).items()).isEmpty();
+        verify(searchResultCacheOutputPort, never()).saveQueryResults(anyString(), anyList());
     }
 }

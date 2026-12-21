@@ -3,6 +3,7 @@ package com.github.devsombrero.priceradar.application.usecase;
 import com.github.devsombrero.priceradar.application.port.in.SearchProductsInputPort;
 import com.github.devsombrero.priceradar.application.port.out.SearchProviderOutputPort;
 import com.github.devsombrero.priceradar.application.port.out.SearchResultCacheOutputPort;
+import com.github.devsombrero.priceradar.domain.dto.ProductSearchPage;
 import com.github.devsombrero.priceradar.domain.dto.ProductSearchResult;
 import com.github.devsombrero.priceradar.domain.exception.InvalidSearchQueryException;
 import com.github.devsombrero.priceradar.domain.model.Offer;
@@ -15,17 +16,47 @@ import java.util.Map;
 
 public class SearchProductsUseCase implements SearchProductsInputPort {
 
-    private static final int MAX_RESULTS = 20;
+    private static final int DEFAULT_MAX_RESULTS = 20;
 
     private final SearchProviderOutputPort searchProviderOutputPort;
     private final SearchResultCacheOutputPort searchResultCacheOutputPort;
+    private final int maxResults;
 
     public SearchProductsUseCase(
             final SearchProviderOutputPort searchProviderOutputPort,
             final SearchResultCacheOutputPort searchResultCacheOutputPort
     ) {
+        this(searchProviderOutputPort, searchResultCacheOutputPort, DEFAULT_MAX_RESULTS);
+    }
+
+    public SearchProductsUseCase(
+            final SearchProviderOutputPort searchProviderOutputPort,
+            final SearchResultCacheOutputPort searchResultCacheOutputPort,
+            final int maxResults
+    ) {
         this.searchProviderOutputPort = searchProviderOutputPort;
         this.searchResultCacheOutputPort = searchResultCacheOutputPort;
+        this.maxResults = Math.max(1, maxResults);
+    }
+
+    @Override
+    public ProductSearchPage execute(String query, int page, int pageSize) {
+
+        String cacheKey = normalizeQuery(query).toLowerCase(Locale.ROOT);
+
+        List<ProductSearchResult> results = cacheKey.isBlank()
+                ? null
+                : searchResultCacheOutputPort.findQueryResults(cacheKey).orElse(null);
+
+        if (results == null) {
+            results = execute(query);
+
+            if (!results.isEmpty()) {
+                searchResultCacheOutputPort.saveQueryResults(cacheKey, results);
+            }
+        }
+
+        return ProductSearchPage.of(results, page, pageSize);
     }
 
     @Override
@@ -57,7 +88,7 @@ public class SearchProductsUseCase implements SearchProductsInputPort {
 
             uniqueResults.putIfAbsent(key, result);
 
-            if (uniqueResults.size() >= MAX_RESULTS) {
+            if (uniqueResults.size() >= maxResults) {
                 break;
             }
         }

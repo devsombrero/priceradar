@@ -6,6 +6,7 @@ import com.github.devsombrero.priceradar.application.port.out.SearchProviderOutp
 import com.github.devsombrero.priceradar.application.port.out.SearchResultCacheOutputPort;
 import com.github.devsombrero.priceradar.application.usecase.GetProductDetailsUseCase;
 import com.github.devsombrero.priceradar.application.usecase.SearchProductsUseCase;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -15,11 +16,13 @@ public class UseCaseConfiguration {
     @Bean
     public SearchProductsInputPort searchProductsUseCase(
             SearchProviderOutputPort searchProviderOutputPort,
-            SearchResultCacheOutputPort searchResultCacheOutputPort
+            SearchResultCacheOutputPort searchResultCacheOutputPort,
+            @Value("${priceradar.search.max-offers:100}") int maxOffers
     ) {
         return new SearchProductsUseCase(
                 searchProviderOutputPort,
-                searchResultCacheOutputPort
+                searchResultCacheOutputPort,
+                maxOffers
         );
     }
 

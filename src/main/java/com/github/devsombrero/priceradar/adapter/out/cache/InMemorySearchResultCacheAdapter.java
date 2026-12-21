@@ -22,10 +22,13 @@ import java.util.UUID;
 @Component
 public class InMemorySearchResultCacheAdapter implements SearchResultCacheOutputPort {
 
+    private static final int MAX_QUERIES = 200;
+
     private final Duration timeToLive;
     private final int maxEntries;
     private final Clock clock;
     private final Map<UUID, CachedResult> entries;
+    private final Map<String, CachedQuery> queries;
 
     @Autowired
     public InMemorySearchResultCacheAdapter(
@@ -47,6 +50,12 @@ public class InMemorySearchResultCacheAdapter implements SearchResultCacheOutput
             @Override
             protected boolean removeEldestEntry(Map.Entry<UUID, CachedResult> eldest) {
                 return size() > InMemorySearchResultCacheAdapter.this.maxEntries;
+            }
+        };
+        this.queries = new LinkedHashMap<>(16, 0.75f, true) {
+            @Override
+            protected boolean removeEldestEntry(Map.Entry<String, CachedQuery> eldest) {
+                return size() > MAX_QUERIES;
             }
         };
     }
@@ -93,6 +102,38 @@ public class InMemorySearchResultCacheAdapter implements SearchResultCacheOutput
         return Optional.of(cached.result());
     }
 
+    @Override
+    public synchronized void saveQueryResults(String query, List<ProductSearchResult> results) {
+
+        if (query == null || query.isBlank() || results == null) {
+            return;
+        }
+
+        queries.put(query, new CachedQuery(List.copyOf(results), clock.instant().plus(timeToLive)));
+        saveAll(results);
+    }
+
+    @Override
+    public synchronized Optional<List<ProductSearchResult>> findQueryResults(String query) {
+
+        if (query == null) {
+            return Optional.empty();
+        }
+
+        CachedQuery cached = queries.get(query);
+
+        if (cached == null) {
+            return Optional.empty();
+        }
+
+        if (!clock.instant().isBefore(cached.expiresAt())) {
+            queries.remove(query);
+            return Optional.empty();
+        }
+
+        return Optional.of(cached.results());
+    }
+
     synchronized int size() {
         return entries.size();
     }
@@ -106,5 +147,8 @@ public class InMemorySearchResultCacheAdapter implements SearchResultCacheOutput
     }
 
     private record CachedResult(ProductSearchResult result, Instant expiresAt) {
+    }
+
+    private record CachedQuery(List<ProductSearchResult> results, Instant expiresAt) {
     }
 }

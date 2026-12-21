@@ -14,4 +14,8 @@ public interface SearchResultCacheOutputPort {
     void saveAll(List<ProductSearchResult> results);
 
     Optional<ProductSearchResult> findByProductId(UUID productId);
+
+    void saveQueryResults(String query, List<ProductSearchResult> results);
+
+    Optional<List<ProductSearchResult>> findQueryResults(String query);
 }

@@ -132,4 +132,27 @@ class InMemorySearchResultCacheAdapterTest {
             return now;
         }
     }
+
+    @Test
+    void shouldCacheQueryResultsAndTheirProducts() {
+        InMemorySearchResultCacheAdapter cache = cache(10);
+        List<ProductSearchResult> results = List.of(searchResult(), searchResult());
+
+        cache.saveQueryResults("monitor", results);
+
+        assertThat(cache.findQueryResults("monitor")).contains(results);
+        assertThat(cache.findQueryResults("tv")).isEmpty();
+        assertThat(cache.findQueryResults(null)).isEmpty();
+        assertThat(cache.findByProductId(results.getFirst().product().getId())).isPresent();
+    }
+
+    @Test
+    void shouldExpireQueryResultsAfterTtl() {
+        InMemorySearchResultCacheAdapter cache = cache(10);
+        cache.saveQueryResults("monitor", List.of(searchResult()));
+
+        clock.advance(TTL);
+
+        assertThat(cache.findQueryResults("monitor")).isEmpty();
+    }
 }
