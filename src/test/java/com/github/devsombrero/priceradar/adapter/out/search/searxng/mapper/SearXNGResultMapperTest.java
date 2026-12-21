@@ -1,5 +1,7 @@
 package com.github.devsombrero.priceradar.adapter.out.search.searxng.mapper;
 
+import com.github.devsombrero.priceradar.adapter.out.ecommerce.store.AmazonStore;
+import com.github.devsombrero.priceradar.adapter.out.ecommerce.store.KabumStore;
 import com.github.devsombrero.priceradar.adapter.out.scraping.model.ScrapedProduct;
 import com.github.devsombrero.priceradar.adapter.out.search.searxng.extractor.PriceExtractor;
 import com.github.devsombrero.priceradar.domain.dto.ProductSearchResult;
@@ -287,5 +289,33 @@ class SearXNGResultMapperTest {
     @ValueSource(strings = {"ftp://loja.com/p", "loja.com/p"})
     void shouldNotExtractInvalidUrl(String url) {
         assertThat(mapper.extractUrl(rawResultWithUrl(url))).isEmpty();
+    }
+
+    @Test
+    void shouldUseStoreDisplayNameAndCleanTitle() {
+        Map<String, Object> raw = rawResult();
+        raw.put("title", "Monitor Gamer LG 24 R$ 659,90 | KaBuM!");
+        raw.put("url", "https://www.kabum.com.br/produto/644868/monitor");
+
+        ProductSearchResult result =
+                mapper.toProductSearchResult(raw, null, new KabumStore()).orElseThrow();
+
+        assertThat(result.offer().getStoreName()).isEqualTo("KaBuM!");
+        assertThat(result.product().getName()).isEqualTo("Monitor Gamer LG 24 R$ 659,90");
+        assertThat(result.offer().getCurrentPrice()).isEqualByComparingTo("659.90");
+    }
+
+    @Test
+    void shouldPreferScrapedNameOverCleanedStoreTitle() {
+        Map<String, Object> raw = rawResult();
+        raw.put("title", "Amazon.com.br : Monitor LG R$ 600,00");
+        raw.put("url", "https://www.amazon.com.br/Monitor/dp/B0DF2WSGF6");
+
+        ProductSearchResult result = mapper
+                .toProductSearchResult(raw, scrapedProduct(), new AmazonStore())
+                .orElseThrow();
+
+        assertThat(result.offer().getStoreName()).isEqualTo("Amazon");
+        assertThat(result.product().getName()).isEqualTo(SCRAPED_NAME);
     }
 }

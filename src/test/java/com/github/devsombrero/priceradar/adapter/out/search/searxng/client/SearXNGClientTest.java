@@ -179,4 +179,33 @@ class SearXNGClientTest {
         server.expect(requestTo(SEARCH_URL))
                 .andRespond(withSuccess(json, MediaType.APPLICATION_JSON));
     }
+
+    @Test
+    void shouldFailWhenNoResultsAndEnginesAreUnavailable() {
+        givenResponse("""
+                {"results": [], "unresponsive_engines": [
+                  ["duckduckgo", "CAPTCHA"], ["google cse", "Suspended: too many requests"]]}
+                """);
+
+        assertThatThrownBy(() -> client.search(QUERY))
+                .isInstanceOf(SearchProviderException.class)
+                .hasMessage("SearXNG engines unavailable: duckduckgo (CAPTCHA), "
+                        + "google cse (Suspended: too many requests)");
+    }
+
+    @Test
+    void shouldReturnResultsEvenWhenSomeEnginesAreUnavailable() {
+        givenResponse("""
+                {"results": [{"title": "A"}], "unresponsive_engines": [["duckduckgo", "CAPTCHA"]]}
+                """);
+
+        assertThat(client.search(QUERY)).hasSize(1);
+    }
+
+    @Test
+    void shouldReturnEmptyWhenNothingMatchedAndEnginesAnswered() {
+        givenResponse("{\"results\": [], \"unresponsive_engines\": []}");
+
+        assertThat(client.search(QUERY)).isEmpty();
+    }
 }

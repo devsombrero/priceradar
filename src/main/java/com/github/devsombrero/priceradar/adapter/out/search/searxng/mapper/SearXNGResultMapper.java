@@ -1,5 +1,6 @@
 package com.github.devsombrero.priceradar.adapter.out.search.searxng.mapper;
 
+import com.github.devsombrero.priceradar.adapter.out.ecommerce.EcommerceStore;
 import com.github.devsombrero.priceradar.adapter.out.scraping.model.ScrapedProduct;
 import com.github.devsombrero.priceradar.adapter.out.search.searxng.extractor.PriceExtractor;
 import com.github.devsombrero.priceradar.domain.dto.ProductSearchResult;
@@ -53,6 +54,20 @@ public class SearXNGResultMapper {
             Map<?, ?> result,
             ScrapedProduct scrapedProduct
     ) {
+        return toProductSearchResult(result, scrapedProduct, null);
+    }
+
+    /**
+     * Maps a result of a known store: the store display name replaces the host
+     * and the store's noise (" | KaBuM!", "Amazon.com.br: ") is removed from the title.
+     *
+     * @param store the store that owns the URL, or null
+     */
+    public Optional<ProductSearchResult> toProductSearchResult(
+            Map<?, ?> result,
+            ScrapedProduct scrapedProduct,
+            EcommerceStore store
+    ) {
 
         String title = getString(result, "title");
         String url = getString(result, "url");
@@ -63,7 +78,9 @@ public class SearXNGResultMapper {
             return Optional.empty();
         }
 
-        String storeName = extractStoreName(url);
+        String storeName = store != null
+                ? store.displayName()
+                : extractStoreName(url);
 
         if (storeName == null) {
             return Optional.empty();
@@ -91,6 +108,10 @@ public class SearXNGResultMapper {
 
             price = extractedPrice.get();
             offerCurrency = currency;
+        }
+
+        if (store != null) {
+            title = store.cleanTitle(title);
         }
 
         if (scrapedProduct != null) {

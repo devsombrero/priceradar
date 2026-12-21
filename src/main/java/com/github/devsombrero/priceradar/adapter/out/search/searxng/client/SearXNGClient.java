@@ -79,13 +79,38 @@ public class SearXNGClient {
 
         Object rawResults = response.get("results");
 
-        if (!(rawResults instanceof List<?> results)) {
-            return List.of();
+        List<Map<?, ?>> results = rawResults instanceof List<?> list
+                ? list.stream()
+                        .filter(Map.class::isInstance)
+                        .<Map<?, ?>>map(item -> (Map<?, ?>) item)
+                        .collect(Collectors.toUnmodifiableList())
+                : List.of();
+
+        if (results.isEmpty()) {
+            failIfEnginesUnavailable(response.get("unresponsive_engines"));
         }
 
-        return results.stream()
-                .filter(Map.class::isInstance)
-                .map(item -> (Map<?, ?>) item)
-                .collect(Collectors.toUnmodifiableList());
+        return results;
+    }
+
+    /**
+     * No results plus failed engines means the search did not run
+     * (CAPTCHA, rate limit), not that nothing matched.
+     */
+    private void failIfEnginesUnavailable(Object unresponsiveEngines) {
+
+        if (!(unresponsiveEngines instanceof List<?> engines) || engines.isEmpty()) {
+            return;
+        }
+
+        String details = engines.stream()
+                .map(engine -> engine instanceof List<?> pair && pair.size() >= 2
+                        ? pair.get(0) + " (" + pair.get(1) + ")"
+                        : String.valueOf(engine))
+                .collect(Collectors.joining(", "));
+
+        throw new SearchProviderException(
+                "SearXNG engines unavailable: " + details
+        );
     }
 }
