@@ -8,3 +8,5 @@ priceradar:
       base-url: http://localhost:8080
       language: pt-BR
       max-results: 20
+  scraping:
+    enabled: false

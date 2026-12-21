@@ -12,6 +12,14 @@ priceradar:
       base-url: ${SEARXNG_BASE_URL:http://localhost:8080}
       language: pt-BR
       max-results: 20
+  scraping:
+    enabled: ${PRICERADAR_SCRAPING_ENABLED:true}
+    user-agent: "Mozilla/5.0 (compatible; PriceRadarBot/1.0)"
+    timeout-millis: 5000
+    total-timeout-millis: 10000
+    max-concurrency: 8
+    max-body-size-bytes: 3145728
+    max-redirects: 3
 
 server:
   port: 8000
