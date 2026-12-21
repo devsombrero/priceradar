@@ -66,7 +66,7 @@ class SearXNGSearchAdapterTest {
     @BeforeEach
     void setUp() {
         adapter = new SearXNGSearchAdapter(
-                searXNGClient, resultMapper, productPageScraper, storeRegistry, MAX_RESULTS);
+                searXNGClient, resultMapper, productPageScraper, storeRegistry, MAX_RESULTS, false);
 
         when(resultMapper.extractUrl(any())).thenAnswer(invocation -> {
             Map<?, ?> raw = invocation.getArgument(0);
@@ -196,6 +196,35 @@ class SearXNGSearchAdapterTest {
 
         assertThatThrownBy(() -> adapter.search(QUERY)).isSameAs(failure);
         verify(productPageScraper, never()).scrapeAll(any());
+    }
+
+    @Test
+    void shouldAddOneQueryPerStoreWithoutSearchPageAndMergeResults() {
+        SearXNGSearchAdapter perStoreAdapter = new SearXNGSearchAdapter(
+                searXNGClient, resultMapper, productPageScraper, storeRegistry, MAX_RESULTS, true);
+        when(searXNGClient.search("monitor site:kabum.com.br/produto OR site:amazon.com.br/dp"))
+                .thenReturn(List.of(raw(kabum(1)), raw(kabum(2))));
+        when(searXNGClient.search("monitor site:amazon.com.br/dp"))
+                .thenReturn(List.of(raw(amazon("B0DF2WSGF6")), raw(kabum(1))));
+        when(resultMapper.toProductSearchResult(any(), any(), any())).thenReturn(Optional.empty());
+
+        SearXNGSearchResult result = perStoreAdapter.search(QUERY);
+
+        verify(productPageScraper).scrapeAll(List.of(kabum(1), amazon("B0DF2WSGF6"), kabum(2)));
+        assertThat(result.rawResults()).isEqualTo(3);
+    }
+
+    @Test
+    void shouldKeepResultsOfQueriesThatSucceeded() {
+        SearXNGSearchAdapter perStoreAdapter = new SearXNGSearchAdapter(
+                searXNGClient, resultMapper, productPageScraper, storeRegistry, MAX_RESULTS, true);
+        when(searXNGClient.search("monitor site:kabum.com.br/produto OR site:amazon.com.br/dp"))
+                .thenThrow(new SearchProviderException("rate limited"));
+        when(searXNGClient.search("monitor site:amazon.com.br/dp"))
+                .thenReturn(List.of(raw(amazon("B0DF2WSGF6"))));
+        when(resultMapper.toProductSearchResult(any(), any(), any())).thenReturn(Optional.of(searchResult()));
+
+        assertThat(perStoreAdapter.search(QUERY).offers()).hasSize(1);
     }
 
     private void givenClientReturns(Map<?, ?>... raws) {

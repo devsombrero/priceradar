@@ -20,7 +20,10 @@ priceradar:
     searxng:
       base-url: ${SEARXNG_BASE_URL:http://localhost:8080}
       language: pt-BR
-      max-results: 20
+      # product pages scraped per search
+      max-results: 40
+      # besides the combined "site:" query, one query per store without its own search page
+      per-store-queries: true
     # offers collected per query (cached and served page by page)
     max-offers: 100
     page-size: 20

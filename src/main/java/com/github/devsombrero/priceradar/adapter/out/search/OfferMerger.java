@@ -16,13 +16,13 @@ import java.util.Map;
  * Ordering and de-duplication rules for offers coming from several sources.
  */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
-final class OfferMerger {
+public final class OfferMerger {
 
     /**
      * Takes one element from each group in turn ("a1 b1 c1 a2 b2 ..."),
      * so a single large group does not fill the start of the list.
      */
-    static <T> List<T> roundRobin(Collection<? extends List<T>> groups) {
+    public static <T> List<T> roundRobin(Collection<? extends List<T>> groups) {
 
         List<Iterator<T>> iterators = groups.stream()
                 .map(List::iterator)
@@ -49,7 +49,7 @@ final class OfferMerger {
      * (host without "www.", path without trailing slash), up to {@code max} offers.
      */
     @SafeVarargs
-    static List<ProductSearchResult> uniqueByPage(int max, List<ProductSearchResult>... sources) {
+    public static List<ProductSearchResult> uniqueByPage(int max, List<ProductSearchResult>... sources) {
 
         Map<String, ProductSearchResult> unique = new LinkedHashMap<>();
 
