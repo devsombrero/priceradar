@@ -4,6 +4,7 @@ import com.github.devsombrero.priceradar.adapter.out.scraping.model.PriceQuote;
 import com.github.devsombrero.priceradar.adapter.out.scraping.model.ScrapedProduct;
 import com.github.devsombrero.priceradar.adapter.out.scraping.parser.PriceNormalizer;
 import com.github.devsombrero.priceradar.adapter.out.scraping.support.JsonValues;
+import lombok.RequiredArgsConstructor;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 import tools.jackson.databind.JsonNode;
@@ -21,15 +22,12 @@ import static com.github.devsombrero.priceradar.adapter.out.scraping.support.Jso
  * products nested in @graph or arrays, AggregateOffer.lowPrice and
  * priceSpecification. The first product with a price wins.
  */
+@RequiredArgsConstructor
 public class JsonLdSource implements PageDataSource {
 
     private static final int MAX_JSON_DEPTH = 10;
 
     private final PriceNormalizer priceNormalizer;
-
-    public JsonLdSource(PriceNormalizer priceNormalizer) {
-        this.priceNormalizer = priceNormalizer;
-    }
 
     @Override
     public ScrapedProduct read(Document document) {

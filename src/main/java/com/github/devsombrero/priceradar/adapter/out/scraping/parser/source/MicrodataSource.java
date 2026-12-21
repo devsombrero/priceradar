@@ -2,6 +2,7 @@ package com.github.devsombrero.priceradar.adapter.out.scraping.parser.source;
 
 import com.github.devsombrero.priceradar.adapter.out.scraping.model.ScrapedProduct;
 import com.github.devsombrero.priceradar.adapter.out.scraping.parser.PriceNormalizer;
+import lombok.RequiredArgsConstructor;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 
@@ -15,15 +16,12 @@ import static com.github.devsombrero.priceradar.adapter.out.scraping.support.Htm
  * Reads schema.org microdata (itemprop). Name and description are only
  * taken inside a Product scope; image and price anywhere in the page.
  */
+@RequiredArgsConstructor
 public class MicrodataSource implements PageDataSource {
 
     private static final List<String> VALUE_ATTRIBUTES = List.of("content", "src", "href");
 
     private final PriceNormalizer priceNormalizer;
-
-    public MicrodataSource(PriceNormalizer priceNormalizer) {
-        this.priceNormalizer = priceNormalizer;
-    }
 
     @Override
     public ScrapedProduct read(Document document) {

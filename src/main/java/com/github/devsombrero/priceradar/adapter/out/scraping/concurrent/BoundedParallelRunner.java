@@ -1,7 +1,6 @@
 package com.github.devsombrero.priceradar.adapter.out.scraping.concurrent;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -24,9 +23,8 @@ import java.util.function.Function;
  * tasks at a time and a total time budget. Keys are de-duplicated; tasks that
  * fail, time out or return empty are left out of the result.
  */
+@Slf4j
 public class BoundedParallelRunner {
-
-    private static final Logger LOGGER = LoggerFactory.getLogger(BoundedParallelRunner.class);
 
     private final int maxConcurrency;
     private final long totalTimeoutMillis;

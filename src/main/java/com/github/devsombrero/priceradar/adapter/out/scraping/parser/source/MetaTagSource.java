@@ -2,6 +2,7 @@ package com.github.devsombrero.priceradar.adapter.out.scraping.parser.source;
 
 import com.github.devsombrero.priceradar.adapter.out.scraping.model.ScrapedProduct;
 import com.github.devsombrero.priceradar.adapter.out.scraping.parser.PriceNormalizer;
+import lombok.RequiredArgsConstructor;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 
@@ -13,13 +14,10 @@ import static com.github.devsombrero.priceradar.adapter.out.scraping.support.Htm
 /**
  * Reads OpenGraph and product:* meta tags.
  */
+@RequiredArgsConstructor
 public class MetaTagSource implements PageDataSource {
 
     private final PriceNormalizer priceNormalizer;
-
-    public MetaTagSource(PriceNormalizer priceNormalizer) {
-        this.priceNormalizer = priceNormalizer;
-    }
 
     @Override
     public ScrapedProduct read(Document document) {

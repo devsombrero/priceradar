@@ -1,11 +1,11 @@
 package com.github.devsombrero.priceradar.adapter.out.scraping.fetcher;
 
 import com.github.devsombrero.priceradar.adapter.out.scraping.security.UrlSafetyValidator;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.jsoup.Connection;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -15,29 +15,19 @@ import java.net.URI;
 import java.util.Optional;
 
 @Component
+@Slf4j
+@RequiredArgsConstructor
 public class HtmlPageFetcher {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(HtmlPageFetcher.class);
-
     private final UrlSafetyValidator urlSafetyValidator;
+    @Value("${priceradar.scraping.user-agent:Mozilla/5.0 (compatible; PriceRadarBot/1.0)}")
     private final String userAgent;
+    @Value("${priceradar.scraping.timeout-millis:5000}")
     private final int timeoutMillis;
+    @Value("${priceradar.scraping.max-body-size-bytes:3145728}")
     private final int maxBodySizeBytes;
+    @Value("${priceradar.scraping.max-redirects:3}")
     private final int maxRedirects;
-
-    public HtmlPageFetcher(
-            UrlSafetyValidator urlSafetyValidator,
-            @Value("${priceradar.scraping.user-agent:Mozilla/5.0 (compatible; PriceRadarBot/1.0)}") String userAgent,
-            @Value("${priceradar.scraping.timeout-millis:5000}") int timeoutMillis,
-            @Value("${priceradar.scraping.max-body-size-bytes:3145728}") int maxBodySizeBytes,
-            @Value("${priceradar.scraping.max-redirects:3}") int maxRedirects
-    ) {
-        this.urlSafetyValidator = urlSafetyValidator;
-        this.userAgent = userAgent;
-        this.timeoutMillis = timeoutMillis;
-        this.maxBodySizeBytes = maxBodySizeBytes;
-        this.maxRedirects = maxRedirects;
-    }
 
     public Optional<Document> fetch(String url) {
 

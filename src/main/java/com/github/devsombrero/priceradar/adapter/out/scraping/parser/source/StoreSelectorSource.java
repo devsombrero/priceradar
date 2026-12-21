@@ -3,6 +3,7 @@ package com.github.devsombrero.priceradar.adapter.out.scraping.parser.source;
 import com.github.devsombrero.priceradar.adapter.out.ecommerce.StoreSelectors;
 import com.github.devsombrero.priceradar.adapter.out.scraping.model.ScrapedProduct;
 import com.github.devsombrero.priceradar.adapter.out.scraping.parser.PriceNormalizer;
+import lombok.RequiredArgsConstructor;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 import org.jsoup.nodes.Entities;
@@ -19,16 +20,13 @@ import static com.github.devsombrero.priceradar.adapter.out.scraping.support.Htm
  * Reads the CSS selectors configured for a known store.
  * For each field the first selector that matches wins; invalid selectors are ignored.
  */
+@RequiredArgsConstructor
 public class StoreSelectorSource {
 
     private static final List<String> IMAGE_ATTRIBUTES =
             List.of("data-old-hires", "data-zoom-image", "data-src", "src", "content", "href");
 
     private final PriceNormalizer priceNormalizer;
-
-    public StoreSelectorSource(PriceNormalizer priceNormalizer) {
-        this.priceNormalizer = priceNormalizer;
-    }
 
     public ScrapedProduct read(Document document, StoreSelectors selectors) {
 

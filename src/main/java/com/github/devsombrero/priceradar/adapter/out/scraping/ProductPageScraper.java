@@ -10,8 +10,7 @@ import com.github.devsombrero.priceradar.adapter.out.scraping.model.ListedProduc
 import com.github.devsombrero.priceradar.adapter.out.scraping.model.ScrapedProduct;
 import com.github.devsombrero.priceradar.adapter.out.scraping.parser.ProductPageParser;
 import com.github.devsombrero.priceradar.adapter.out.support.WebUrls;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -31,9 +30,8 @@ import java.util.stream.Collectors;
  * access are never requested.
  */
 @Component
+@Slf4j
 public class ProductPageScraper {
-
-    private static final Logger LOGGER = LoggerFactory.getLogger(ProductPageScraper.class);
 
     private final HtmlPageFetcher htmlPageFetcher;
     private final ProductPageParser productPageParser;
