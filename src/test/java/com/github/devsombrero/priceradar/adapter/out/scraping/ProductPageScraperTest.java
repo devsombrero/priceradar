@@ -1,5 +1,9 @@
 package com.github.devsombrero.priceradar.adapter.out.scraping;
 
+import com.github.devsombrero.priceradar.adapter.out.ecommerce.EcommerceStoreRegistry;
+import com.github.devsombrero.priceradar.adapter.out.ecommerce.StoreSelectors;
+import com.github.devsombrero.priceradar.adapter.out.ecommerce.store.KabumStore;
+import com.github.devsombrero.priceradar.adapter.out.ecommerce.store.MercadoLivreStore;
 import com.github.devsombrero.priceradar.adapter.out.scraping.fetcher.HtmlPageFetcher;
 import com.github.devsombrero.priceradar.adapter.out.scraping.model.ScrapedProduct;
 import com.github.devsombrero.priceradar.adapter.out.scraping.parser.ProductPageParser;
@@ -19,6 +23,7 @@ import static com.github.devsombrero.priceradar.mock.ProductPageMockData.scraped
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -41,7 +46,7 @@ class ProductPageScraperTest {
         Document document = Jsoup.parse("<html></html>", URL_A);
         ScrapedProduct product = scrapedProduct();
         when(htmlPageFetcher.fetch(URL_A)).thenReturn(Optional.of(document));
-        when(productPageParser.parse(document)).thenReturn(Optional.of(product));
+        when(productPageParser.parse(eq(document), any())).thenReturn(Optional.of(product));
 
         assertThat(scraper(true, 4, 5000).scrape(URL_A)).contains(product);
     }
@@ -51,7 +56,7 @@ class ProductPageScraperTest {
         when(htmlPageFetcher.fetch(URL_A)).thenReturn(Optional.empty());
 
         assertThat(scraper(true, 4, 5000).scrape(URL_A)).isEmpty();
-        verify(productPageParser, never()).parse(any());
+        verify(productPageParser, never()).parse(any(), any());
     }
 
     @Test
@@ -76,7 +81,7 @@ class ProductPageScraperTest {
         ScrapedProduct product = scrapedProduct();
         when(htmlPageFetcher.fetch(URL_A)).thenReturn(Optional.of(document));
         when(htmlPageFetcher.fetch(URL_B)).thenReturn(Optional.empty());
-        when(productPageParser.parse(document)).thenReturn(Optional.of(product));
+        when(productPageParser.parse(eq(document), any())).thenReturn(Optional.of(product));
 
         Map<String, ScrapedProduct> scraped =
                 scraper(true, 4, 5000).scrapeAll(List.of(URL_A, URL_B));
@@ -108,7 +113,7 @@ class ProductPageScraperTest {
             Thread.sleep(5_000);
             return Optional.of(document);
         });
-        when(productPageParser.parse(document)).thenReturn(Optional.of(product));
+        when(productPageParser.parse(eq(document), any())).thenReturn(Optional.of(product));
 
         long start = System.nanoTime();
         Map<String, ScrapedProduct> scraped =
@@ -146,9 +151,44 @@ class ProductPageScraperTest {
         return new ProductPageScraper(
                 htmlPageFetcher,
                 productPageParser,
+                new EcommerceStoreRegistry(
+                        List.of(new KabumStore(), new MercadoLivreStore()), "", true),
+                List.of(),
                 enabled,
                 maxConcurrency,
                 totalTimeoutMillis
         );
+    }
+
+    @Test
+    void shouldNotRequestStoresThatBlockAutomatedAccess() {
+        String mercadoLivre = "https://www.mercadolivre.com.br/monitor/p/MLB46560669";
+
+        assertThat(scraper(true, 4, 5000).scrape(mercadoLivre)).isEmpty();
+        assertThat(scraper(true, 4, 5000).scrapeAll(List.of(mercadoLivre))).isEmpty();
+        verify(htmlPageFetcher, never()).fetch(anyString());
+    }
+
+    @Test
+    void shouldUseStoreSelectorsForKnownStore() {
+        String kabum = "https://www.kabum.com.br/produto/644868/monitor";
+        Document document = Jsoup.parse("<html></html>", kabum);
+        when(htmlPageFetcher.fetch(kabum)).thenReturn(Optional.of(document));
+        when(productPageParser.parse(eq(document), any())).thenReturn(Optional.of(scrapedProduct()));
+
+        scraper(true, 4, 5000).scrape(kabum);
+
+        verify(productPageParser).parse(document, new KabumStore().selectors());
+    }
+
+    @Test
+    void shouldUseNoSelectorsForUnknownStore() {
+        Document document = Jsoup.parse("<html></html>", URL_A);
+        when(htmlPageFetcher.fetch(URL_A)).thenReturn(Optional.of(document));
+        when(productPageParser.parse(eq(document), any())).thenReturn(Optional.empty());
+
+        scraper(true, 4, 5000).scrape(URL_A);
+
+        verify(productPageParser).parse(document, StoreSelectors.NONE);
     }
 }
